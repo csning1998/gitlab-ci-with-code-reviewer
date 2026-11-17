@@ -258,7 +258,7 @@ models:
 
 func TestReview_MalformedDeclarationFailsFastWithoutFallback(t *testing.T) {
 	// A raw model id MUST NOT bypass a broken declaration, because the fallback would drop the
-	// per-model parameters the declaration defines.
+	// per-model parameters of the declaration.
 	dir := writeDeclarationDir(t, "models: [unclosed\n")
 
 	code, _, stderr := executeReviewSubprocessInDir(t, dir,

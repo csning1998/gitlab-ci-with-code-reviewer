@@ -5,7 +5,7 @@ import (
 	"strings"
 )
 
-// Names of the environment variables that store GitLab tokens.
+// Names of the environment variables which contain GitLab tokens.
 const (
 	ReviewTokenEnvName  = "REVIEW_MR_REVIEWER"
 	TagPushTokenEnvName = "TAG_PUSH_TOKEN"
