@@ -19,10 +19,10 @@ include:
       review_models:
         - "claude-sonnet-5.5"
         - "claude-opus-5.5"
+        - "gemini-helium"
         - "gemini-4-neon"
         - "gemini-4-hydrogen"
         - "gemini-4-carbon"
-        - "gemini-4-argon"
         - "azure-gpt-5.4-mini"
       enable_sonarqube: true
       sonar_scanner_tags: ["sonarqube-network"]
