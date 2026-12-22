@@ -76,12 +76,11 @@ const (
 
 // Approved Gemini and Gemma model identifiers served via the Gemini API.
 const (
+	ModelGemini_Helium          = "gemini-helium"
 	ModelGemini_4_Neon          = "gemini-4-neon"
 	ModelGemini_4_Hydrogen      = "gemini-4-hydrogen"
 	ModelGemini_4_Carbon        = "gemini-4-carbon"
-	ModelGemini_4_Argon         = "gemini-4-argon"
 	ModelGemini_3_8_Flash       = "gemini-3.8-flash"
-	ModelGemini_3_6_Flash       = "gemini-3.6-flash"
 	ModelGemini_3_5_Flash_Lite  = "gemini-3.5-flash-lite"
 	ModelGemini_3_1_Pro_Preview = "gemini-3.1-pro-preview"
 	ModelGemini_3_Flash_Preview = "gemini-3-flash-preview"
@@ -197,6 +196,10 @@ var (
 	}
 	claudeManualThinking = ThinkingSpec{Mode: ThinkingManualBudget}
 
+	geminiHeliumThinking = ThinkingSpec{
+		Mode:          ThinkingLevel,
+		AllowedLevels: []string{"minimal", "low", "medium", "high", "xhigh"},
+	}
 	gemini4StandardThinking = ThinkingSpec{
 		Mode:          ThinkingLevel,
 		AllowedLevels: []string{"low", "medium", "high"},
@@ -269,12 +272,11 @@ func buildModelCatalog() []ModelSpec {
 		{Provider: "claude", CanonicalID: ModelClaude_Haiku_4_5_20251001, Aliases: []string{"claude-haiku-4-5"}, Thinking: claudeManualThinking},
 
 		// Gemini & Gemma
+		{Provider: "gemini", CanonicalID: ModelGemini_Helium, Thinking: geminiHeliumThinking, Sampling: SamplingSpec{OmitInPayload: true}},
 		{Provider: "gemini", CanonicalID: ModelGemini_4_Neon, Thinking: gemini4ExtendedThinking, Sampling: SamplingSpec{OmitInPayload: true}},
 		{Provider: "gemini", CanonicalID: ModelGemini_4_Hydrogen, Thinking: gemini4ExtendedThinking, Sampling: SamplingSpec{OmitInPayload: true}},
 		{Provider: "gemini", CanonicalID: ModelGemini_4_Carbon, Thinking: gemini4StandardThinking, Sampling: SamplingSpec{OmitInPayload: true}},
-		{Provider: "gemini", CanonicalID: ModelGemini_4_Argon, Thinking: gemini4StandardThinking, Sampling: SamplingSpec{OmitInPayload: true}},
 		{Provider: "gemini", CanonicalID: ModelGemini_3_8_Flash, Thinking: gemini3Thinking},
-		{Provider: "gemini", CanonicalID: ModelGemini_3_6_Flash, Thinking: gemini3Thinking},
 		{Provider: "gemini", CanonicalID: ModelGemini_3_5_Flash_Lite, Thinking: gemini3Thinking},
 		{Provider: "gemini", CanonicalID: ModelGemini_3_1_Pro_Preview, Aliases: []string{"gemini-3-pro"}, Thinking: gemini3Thinking},
 		{Provider: "gemini", CanonicalID: ModelGemini_3_Flash_Preview, Aliases: []string{"gemini-3-flash"}, Thinking: gemini3Thinking},

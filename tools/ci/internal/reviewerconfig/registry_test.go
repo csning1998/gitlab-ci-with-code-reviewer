@@ -2,6 +2,7 @@ package reviewerconfig
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -27,10 +28,10 @@ func TestResolveProvider_Matrix(t *testing.T) {
 		{name: "claude fable 5.2 alias", model: "claude-fable-5.2", want: "claude"},
 		{name: "claude haiku 5.5", model: "claude-haiku-5-5", want: "claude"},
 		{name: "claude haiku 5.5 alias", model: "claude-haiku-5.5", want: "claude"},
+		{name: "gemini helium", model: "gemini-helium", want: "gemini"},
 		{name: "gemini neon", model: "gemini-4-neon", want: "gemini"},
 		{name: "gemini hydrogen", model: "gemini-4-hydrogen", want: "gemini"},
 		{name: "gemini carbon", model: "gemini-4-carbon", want: "gemini"},
-		{name: "gemini argon", model: "gemini-4-argon", want: "gemini"},
 		{name: "gemini flash", model: "gemini-3.8-flash", want: "gemini"},
 		{name: "gemini pro alias", model: "gemini-3-pro", want: "gemini"},
 		{name: "gemma on gemini", model: "gemma-4-31b-it", want: "gemini"},
@@ -59,6 +60,8 @@ func TestResolveProvider_Matrix(t *testing.T) {
 		{name: "unapproved deepseek", model: "deepseek-r1", wantErr: true},
 		{name: "unapproved qwen", model: "qwen-2.5-coder", wantErr: true},
 		{name: "outdated claude snapshot", model: "claude-3-opus-20240229", wantErr: true},
+		{name: "retired gemini argon", model: "gemini-4-argon", wantErr: true},
+		{name: "deprecated gemini 3.6 flash", model: "gemini-3.6-flash", wantErr: true},
 		{name: "outdated gemini snapshot", model: "gemini-1.5-pro", wantErr: true},
 		{name: "empty model", model: "", wantErr: true},
 		{name: "whitespace only model", model: "   ", wantErr: true},
@@ -106,6 +109,7 @@ func TestNormalizeModel_Matrix(t *testing.T) {
 	tests := []normalizeModelCase{
 		// Identity mappings (canonical models)
 		{name: "claude canonical", provider: "claude", model: "claude-sonnet-5", want: "claude-sonnet-5"},
+		{name: "gemini helium canonical", provider: "gemini", model: "gemini-helium", want: "gemini-helium"},
 		{name: "gemini canonical", provider: "gemini", model: "gemini-3.8-flash", want: "gemini-3.8-flash"},
 		{name: "openai canonical", provider: "openai", model: "gpt-4o", want: "gpt-4o"},
 		{name: "azure canonical", provider: "azure-openai", model: "gpt-4o", want: "gpt-4o"},
@@ -132,6 +136,8 @@ func TestNormalizeModel_Matrix(t *testing.T) {
 		{name: "uppercase provider rejected", provider: "GEMINI", model: "gemini-3.8-flash", wantErr: true},
 		{name: "model with interior space", provider: "claude", model: "claude sonnet-5", wantErr: true},
 		{name: "unknown provider", provider: "unknown", model: "claude-sonnet-5", wantErr: true},
+		{name: "retired gemini argon rejected", provider: "gemini", model: "gemini-4-argon", wantErr: true},
+		{name: "deprecated gemini 3.6 flash rejected", provider: "gemini", model: "gemini-3.6-flash", wantErr: true},
 		{name: "unknown model for valid provider", provider: "claude", model: "claude-unknown-9", wantErr: true},
 		{name: "cross provider model mismatch", provider: "gemini", model: "claude-sonnet-5", wantErr: true},
 		{name: "empty model", provider: "claude", model: "", wantErr: true},
@@ -218,7 +224,7 @@ func TestSupportedModels_Matrix(t *testing.T) {
 			name:        "gemini models",
 			provider:    "gemini",
 			minCount:    5,
-			mustContain: []string{"gemini-3.8-flash", "gemini-4-argon", "gemini-4-carbon", "gemini-4-hydrogen", "gemini-4-neon"},
+			mustContain: []string{"gemini-3.8-flash", "gemini-4-carbon", "gemini-4-hydrogen", "gemini-4-neon", "gemini-helium"},
 		},
 		{
 			name:        "openai models",
@@ -502,9 +508,9 @@ func TestModelCatalog_RepresentativeSpecs(t *testing.T) {
 		{provider: "claude", model: ModelClaude_Fable_5_2, mode: ThinkingAdaptive, wantOmit: true, wantRej: true},
 		{provider: "claude", model: ModelClaude_Opus_4_6, mode: ThinkingAdaptive, wantOmit: false, wantRej: false},
 		{provider: "claude", model: ModelClaude_Opus_4_5_20251101, mode: ThinkingManualBudget},
+		{provider: "gemini", model: ModelGemini_Helium, mode: ThinkingLevel},
 		{provider: "gemini", model: ModelGemini_4_Neon, mode: ThinkingLevel},
 		{provider: "gemini", model: ModelGemini_4_Hydrogen, mode: ThinkingLevel},
-		{provider: "gemini", model: ModelGemini_4_Argon, mode: ThinkingLevel},
 		{provider: "gemini", model: ModelGemini_4_Carbon, mode: ThinkingLevel},
 		{provider: "gemini", model: ModelGemini_3_8_Flash, mode: ThinkingLevel},
 		{provider: "gemini", model: ModelGemma_4_31B_IT, mode: ThinkingLevel},
@@ -533,5 +539,25 @@ func assertCatalogSpecCase(t *testing.T, index map[string]ModelSpec, tc catalogS
 	}
 	if spec.Sampling.RejectAtConstruction != tc.wantRej {
 		t.Errorf("Sampling.RejectAtConstruction = %t, want %t", spec.Sampling.RejectAtConstruction, tc.wantRej)
+	}
+}
+
+func TestModelCatalog_GeminiHeliumSpec(t *testing.T) {
+	spec, ok := LookupModelSpec("gemini", ModelGemini_Helium)
+	if !ok {
+		t.Fatalf("LookupModelSpec(\"gemini\", %q) = false, want true", ModelGemini_Helium)
+	}
+	wantLevels := []string{"minimal", "low", "medium", "high", "xhigh"}
+	if spec.Thinking.Mode != ThinkingLevel || !slices.Equal(spec.Thinking.AllowedLevels, wantLevels) {
+		t.Errorf("Thinking = (%d, %v), want (%d, %v)", spec.Thinking.Mode, spec.Thinking.AllowedLevels, ThinkingLevel, wantLevels)
+	}
+	if !spec.Sampling.OmitInPayload {
+		t.Error("Sampling.OmitInPayload = false, want true")
+	}
+	if spec.DisallowGoogleSearch {
+		t.Error("DisallowGoogleSearch = true, want false")
+	}
+	if _, retiredOK := LookupModelSpec("gemini", "gemini-4-argon"); retiredOK {
+		t.Error("LookupModelSpec(\"gemini\", \"gemini-4-argon\") = true, want false")
 	}
 }

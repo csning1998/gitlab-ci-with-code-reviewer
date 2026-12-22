@@ -311,8 +311,10 @@ func TestNormalizeAndValidateModel_UnapprovedModelsRejected(t *testing.T) {
 		{"gemini", "qwen-2.5-coder"},
 		{"gemini", "gemini-1.5-pro"},
 		{"gemini", "gemini-1.5-flash"},
+		{"gemini", "gemini-4-argon"},
 		{"gemini", "gemini-3.8-pro"},
 		{"gemini", "gemini-3.7-flash"},
+		{"gemini", "gemini-3.6-flash"},
 		{"gemini", "gemini-3.5-flash"},
 		{"gemini", "gemini-3.1-flash-lite"},
 		{"gemini", "gemini-2.5-pro"},
@@ -445,12 +447,11 @@ func TestNormalizeAndValidateModel_ApprovedModelsAccepted(t *testing.T) {
 			"claude-haiku-4-5-20251001",
 		},
 		"gemini": {
+			"gemini-helium",
 			"gemini-4-neon",
 			"gemini-4-hydrogen",
 			"gemini-4-carbon",
-			"gemini-4-argon",
 			"gemini-3.8-flash",
-			"gemini-3.6-flash",
 			"gemini-3.5-flash-lite",
 			"gemini-3.1-pro-preview",
 			"gemini-3-flash-preview",
@@ -816,11 +817,11 @@ func TestValidate_EnforcesSchemaAdvertisedBounds(t *testing.T) {
 		opts    ModelOptions
 		wantErr bool
 	}{
-		{name: "max tokens one", opts: ModelOptions{Provider: "gemini", Model: "gemini-3.6-flash", MaxTokens: 1}},
-		{name: "max tokens negative", opts: ModelOptions{Provider: "gemini", Model: "gemini-3.6-flash", MaxTokens: -1}, wantErr: true},
-		{name: "top k one", opts: ModelOptions{Provider: "gemini", Model: "gemini-3.6-flash", TopK: testutil.Ptr(1)}},
-		{name: "top k zero", opts: ModelOptions{Provider: "gemini", Model: "gemini-3.6-flash", TopK: testutil.Ptr(0)}, wantErr: true},
-		{name: "top k negative", opts: ModelOptions{Provider: "gemini", Model: "gemini-3.6-flash", TopK: testutil.Ptr(-1)}, wantErr: true},
+		{name: "max tokens one", opts: ModelOptions{Provider: "gemini", Model: "gemini-3.8-flash", MaxTokens: 1}},
+		{name: "max tokens negative", opts: ModelOptions{Provider: "gemini", Model: "gemini-3.8-flash", MaxTokens: -1}, wantErr: true},
+		{name: "top k one", opts: ModelOptions{Provider: "gemini", Model: "gemini-3.8-flash", TopK: testutil.Ptr(1)}},
+		{name: "top k zero", opts: ModelOptions{Provider: "gemini", Model: "gemini-3.8-flash", TopK: testutil.Ptr(0)}, wantErr: true},
+		{name: "top k negative", opts: ModelOptions{Provider: "gemini", Model: "gemini-3.8-flash", TopK: testutil.Ptr(-1)}, wantErr: true},
 		{name: "n one", opts: ModelOptions{Provider: "openai", Model: "gpt-4o", N: testutil.Ptr(1)}},
 		{name: "n zero", opts: ModelOptions{Provider: "openai", Model: "gpt-4o", N: testutil.Ptr(0)}, wantErr: true},
 		{name: "frequency penalty lower edge", opts: ModelOptions{Provider: "openai", Model: "gpt-4o", FrequencyPenalty: testutil.Ptr(-2.0)}},
@@ -862,10 +863,10 @@ func TestValidate_RejectsNonFiniteNumbers(t *testing.T) {
 		name string
 		opts ModelOptions
 	}{
-		{name: "temperature NaN", opts: ModelOptions{Provider: "gemini", Model: "gemini-3.6-flash", Temperature: &nan}},
-		{name: "temperature positive infinity", opts: ModelOptions{Provider: "gemini", Model: "gemini-3.6-flash", Temperature: &posInf}},
-		{name: "temperature negative infinity", opts: ModelOptions{Provider: "gemini", Model: "gemini-3.6-flash", Temperature: &negInf}},
-		{name: "top p NaN", opts: ModelOptions{Provider: "gemini", Model: "gemini-3.6-flash", TopP: &nan}},
+		{name: "temperature NaN", opts: ModelOptions{Provider: "gemini", Model: "gemini-3.8-flash", Temperature: &nan}},
+		{name: "temperature positive infinity", opts: ModelOptions{Provider: "gemini", Model: "gemini-3.8-flash", Temperature: &posInf}},
+		{name: "temperature negative infinity", opts: ModelOptions{Provider: "gemini", Model: "gemini-3.8-flash", Temperature: &negInf}},
+		{name: "top p NaN", opts: ModelOptions{Provider: "gemini", Model: "gemini-3.8-flash", TopP: &nan}},
 		{name: "frequency penalty NaN", opts: ModelOptions{Provider: "openai", Model: "gpt-4o", FrequencyPenalty: &nan}},
 		{name: "presence penalty NaN", opts: ModelOptions{Provider: "openai", Model: "gpt-4o", PresencePenalty: &nan}},
 		{name: "min p NaN", opts: ModelOptions{Provider: "local", Model: "llama-3.3-70b", MinP: &nan}},

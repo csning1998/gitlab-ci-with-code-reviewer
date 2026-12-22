@@ -339,7 +339,7 @@ func TestReview_OmitsGenerationFieldsWhenUnset(t *testing.T) {
 }
 
 func TestReview_Gemini4OmitsDeprecatedSamplingParameters(t *testing.T) {
-	for _, model := range []string{"gemini-4-argon", "gemini-4-carbon", "gemini-4-hydrogen", "gemini-4-neon"} {
+	for _, model := range []string{"gemini-helium", "gemini-4-carbon", "gemini-4-hydrogen", "gemini-4-neon"} {
 		t.Run(model, func(t *testing.T) {
 			var gotBody map[string]any
 			c := stubCapturingClient(t, reviewerconfig.ModelOptions{
@@ -370,9 +370,9 @@ func TestReview_ThinkingGeneration_TableDriven(t *testing.T) {
 			wantError string
 		}{
 			{
-				name: "gemini 3.6 rejects thinkingBudget",
+				name: "gemini 3.8 rejects thinkingBudget",
 				opts: reviewerconfig.ModelOptions{
-					Model:          "gemini-3.6-flash",
+					Model:          "gemini-3.8-flash",
 					ThinkingBudget: testutil.Ptr(4096),
 				},
 				wantError: "thinking_budget",
@@ -394,9 +394,9 @@ func TestReview_ThinkingGeneration_TableDriven(t *testing.T) {
 				wantError: "reasoning_level",
 			},
 			{
-				name: "gemini 4 argon rejects thinkingBudget",
+				name: "gemini helium rejects thinkingBudget",
 				opts: reviewerconfig.ModelOptions{
-					Model:          "gemini-4-argon",
+					Model:          "gemini-helium",
 					ThinkingBudget: testutil.Ptr(4096),
 				},
 				wantError: "thinking_budget",
@@ -410,14 +410,6 @@ func TestReview_ThinkingGeneration_TableDriven(t *testing.T) {
 				wantError: "thinking_budget",
 			},
 			{
-				name: "gemini 4 argon rejects minimal reasoningLevel",
-				opts: reviewerconfig.ModelOptions{
-					Model:          "gemini-4-argon",
-					ReasoningLevel: "minimal",
-				},
-				wantError: "reasoning_level",
-			},
-			{
 				name: "gemini 4 carbon rejects minimal reasoningLevel",
 				opts: reviewerconfig.ModelOptions{
 					Model:          "gemini-4-carbon",
@@ -426,9 +418,9 @@ func TestReview_ThinkingGeneration_TableDriven(t *testing.T) {
 				wantError: "reasoning_level",
 			},
 			{
-				name: "gemini 4 argon rejects xhigh reasoningLevel",
+				name: "gemini 4 carbon rejects xhigh reasoningLevel",
 				opts: reviewerconfig.ModelOptions{
-					Model:          "gemini-4-argon",
+					Model:          "gemini-4-carbon",
 					ReasoningLevel: "xhigh",
 				},
 				wantError: "reasoning_level",
@@ -488,9 +480,9 @@ func TestReview_ThinkingGeneration_TableDriven(t *testing.T) {
 				unwantKey: "thinkingLevel",
 			},
 			{
-				name: "gemini 3.6 sends thinkingLevel",
+				name: "gemini 3.8 sends thinkingLevel",
 				opts: reviewerconfig.ModelOptions{
-					Model:          "gemini-3.6-flash",
+					Model:          "gemini-3.8-flash",
 					ReasoningLevel: "high",
 				},
 				wantKey:   "thinkingLevel",
@@ -538,13 +530,23 @@ func TestReview_ThinkingGeneration_TableDriven(t *testing.T) {
 				unwantKey: "thinkingBudget",
 			},
 			{
-				name: "gemini 4 argon sends thinkingLevel",
+				name: "gemini helium sends minimal thinkingLevel",
 				opts: reviewerconfig.ModelOptions{
-					Model:          "gemini-4-argon",
-					ReasoningLevel: "high",
+					Model:          "gemini-helium",
+					ReasoningLevel: "minimal",
 				},
 				wantKey:   "thinkingLevel",
-				wantValue: "high",
+				wantValue: "minimal",
+				unwantKey: "thinkingBudget",
+			},
+			{
+				name: "gemini helium sends xhigh thinkingLevel",
+				opts: reviewerconfig.ModelOptions{
+					Model:          "gemini-helium",
+					ReasoningLevel: "xhigh",
+				},
+				wantKey:   "thinkingLevel",
+				wantValue: "xhigh",
 				unwantKey: "thinkingBudget",
 			},
 			{
