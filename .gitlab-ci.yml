@@ -23,7 +23,6 @@ include:
         - "gemini-4-hydrogen"
         - "gemini-4-carbon"
         - "gemini-4-argon"
-        - "gemini-3.8-flash"
         - "azure-gpt-5.4-mini"
       enable_sonarqube: true
       sonar_scanner_tags: ["sonarqube-network"]
