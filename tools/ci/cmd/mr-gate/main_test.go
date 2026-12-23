@@ -13,8 +13,7 @@ import (
 	"ci-tools/internal/testutil"
 )
 
-// fallbackToken identifies the Gemini variable when the Claude variable is empty.
-const fallbackToken = "gemini-only-token"
+const reviewHeaderToken = "review-header-token"
 
 func executeMRGateSubprocess(t *testing.T, extraEnv ...string) (exitCode int, stdout, stderr string) {
 	t.Helper()
@@ -24,7 +23,9 @@ func executeMRGateSubprocess(t *testing.T, extraEnv ...string) (exitCode int, st
 		"CI_API_V4_URL=https://gitlab.example.com/api/v4",
 		"CI_PROJECT_ID=1",
 		"CI_MERGE_REQUEST_IID=2",
-		config.ClaudeReviewTokenEnvName + "=" + testutil.GitLabToken,
+		config.ReviewTokenEnvName + "=" + testutil.GitLabToken,
+		config.ClaudeReviewTokenEnvName + "=",
+		config.GeminiReviewTokenEnvName + "=",
 	}
 	cmd.Env = append(os.Environ(), append(baseEnv, extraEnv...)...)
 	var outBuf, errBuf bytes.Buffer
@@ -50,12 +51,15 @@ func TestMRGateSubprocessHelper(t *testing.T) {
 }
 
 func TestMRGate_MissingTokens_ExitsNonzero(t *testing.T) {
-	code, _, stderr := executeMRGateSubprocess(t, config.ClaudeReviewTokenEnvName+"=", config.GeminiReviewTokenEnvName+"=")
+	code, _, stderr := executeMRGateSubprocess(t, config.ReviewTokenEnvName+"=")
 	if code != 1 {
 		t.Errorf("exit code = %d, want 1", code)
 	}
-	if !strings.Contains(stderr, "need "+config.ClaudeReviewTokenEnvName+" or "+config.GeminiReviewTokenEnvName) {
-		t.Errorf("stderr = %q, want mention of required tokens", stderr)
+	if !strings.Contains(stderr, "need "+config.ReviewTokenEnvName+" to read the MR description.") {
+		t.Errorf("stderr = %q, want mention of %s", stderr, config.ReviewTokenEnvName)
+	}
+	if strings.Contains(stderr, "CLAUDE_MR_REVIEWER") || strings.Contains(stderr, "GEMINI_MR_REVIEWER") {
+		t.Errorf("stderr = %q, must not mention legacy variable names", stderr)
 	}
 }
 
@@ -68,6 +72,12 @@ func TestMRGate_LegacyTokenRejectedBeforeMRRequest(t *testing.T) {
 	}
 	if !strings.Contains(stderr, "legacy scopes") {
 		t.Errorf("stderr = %q, want it to report the prohibited legacy scopes", stderr)
+	}
+	if !strings.Contains(stderr, config.ReviewTokenEnvName) {
+		t.Errorf("stderr = %q, want mention of %s", stderr, config.ReviewTokenEnvName)
+	}
+	if strings.Contains(stderr, "CLAUDE_MR_REVIEWER") || strings.Contains(stderr, "GEMINI_MR_REVIEWER") {
+		t.Errorf("stderr = %q, must not mention legacy variable names", stderr)
 	}
 	if got := mrRequests.Load(); got != 0 {
 		t.Errorf("server received %d merge request API calls, want 0", got)
@@ -131,9 +141,9 @@ func TestMRGate_DescriptionWithinLimit_Succeeds(t *testing.T) {
 	}
 }
 
-func TestMRGate_FallbackToGeminiToken_Succeeds(t *testing.T) {
+func TestMRGate_UsesReviewTokenHeader_Succeeds(t *testing.T) {
 	server := httptest.NewServer(testutil.HandleFineGrainedSelf(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Header.Get("PRIVATE-TOKEN") != fallbackToken {
+		if r.Header.Get("PRIVATE-TOKEN") != reviewHeaderToken {
 			w.WriteHeader(http.StatusUnauthorized)
 			return
 		}
@@ -144,8 +154,7 @@ func TestMRGate_FallbackToGeminiToken_Succeeds(t *testing.T) {
 
 	code, stdout, stderr := executeMRGateSubprocess(t,
 		"CI_API_V4_URL="+server.URL,
-		config.ClaudeReviewTokenEnvName+"=",
-		config.GeminiReviewTokenEnvName+"="+fallbackToken,
+		config.ReviewTokenEnvName+"="+reviewHeaderToken,
 	)
 	if code != 0 {
 		t.Fatalf("exit code = %d, want 0; stderr = %q", code, stderr)
