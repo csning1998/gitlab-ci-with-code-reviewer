@@ -51,8 +51,9 @@ include:
   - local: .gitlab/ci/verify-rust.yml
 
 # Merge request events publish to the :edge container tag, whereas semver git tags produce versioned release images.
+# Runs in stage format to let same-stage fmt:prepare-pusher wait for the updated :edge image.
 build:reviewer-image:
-  stage: build
+  stage: format
   image: quay.io/buildah/stable:v1.43.0
   needs: []
   rules:
@@ -73,6 +74,11 @@ build:reviewer-image:
         buildah tag "$IMAGE:build" "$IMAGE:edge"
         buildah push "$IMAGE:edge"
       fi
+
+fmt:prepare-pusher:
+  needs:
+    - job: build:reviewer-image
+      optional: true
 
 security:trivy-image:
   stage: security
