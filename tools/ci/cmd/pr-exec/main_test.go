@@ -38,6 +38,10 @@ var allSubcommands = []string{
 	"lint-jvm",
 	"build-jvm",
 	"test-jvm",
+	"fmt-rust",
+	"lint-rust",
+	"build-rust",
+	"test-rust",
 }
 
 func writeTestFile(t *testing.T, path string, mode os.FileMode) {
@@ -253,6 +257,32 @@ func TestRunJVMStep_Contract(t *testing.T) {
 			}
 			if !strings.Contains(stderr.String(), tc.wantErr) {
 				t.Errorf("stderr = %q, want substring %q", stderr.String(), tc.wantErr)
+			}
+		})
+	}
+}
+
+func TestRunRustStep_Contract(t *testing.T) {
+	emptyDir := t.TempDir()
+	tests := []struct {
+		name string
+		args []string
+	}{
+		{name: "fmt-rust rejects missing rustup or Cargo.toml", args: []string{"fmt-rust", "--repo=" + emptyDir, "--dir=."}},
+		{name: "lint-rust rejects missing rustup or Cargo.toml", args: []string{"lint-rust", "--repo=" + emptyDir, "--dir=.", "--clippy-args=-- -D warnings"}},
+		{name: "build-rust rejects missing cargo or Cargo.toml", args: []string{"build-rust", "--repo=" + emptyDir, "--dir=."}},
+		{name: "test-rust rejects missing cargo or Cargo.toml", args: []string{"test-rust", "--repo=" + emptyDir, "--dir=."}},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("PATH", "")
+			var stdout, stderr bytes.Buffer
+			if got := runSubcommand(context.Background(), tc.args, &stdout, &stderr); got != 1 {
+				t.Fatalf("exit code = %d, want 1 (stderr=%q)", got, stderr.String())
+			}
+			if !strings.Contains(stderr.String(), "Error:") {
+				t.Errorf("stderr = %q, want Error prefix", stderr.String())
 			}
 		})
 	}

@@ -51,6 +51,8 @@ func runSubcommand(ctx context.Context, args []string, stdout, stderr io.Writer)
 		return runCCppStep(ctx, sub, rest, stdout, stderr)
 	case "fmt-jvm", "lint-jvm", "build-jvm", "test-jvm":
 		return runJVMStep(ctx, sub, rest, stdout, stderr)
+	case "fmt-rust", "lint-rust", "build-rust", "test-rust":
+		return runRustStep(ctx, sub, rest, stdout, stderr)
 	default:
 		_, _ = fmt.Fprintf(stderr, "Error: unknown subcommand %q\n", sub)
 		return 1
@@ -319,6 +321,34 @@ func runJVMStep(ctx context.Context, sub string, args []string, stdout, stderr i
 		"lint-jvm":  prexec.RunLintJVM,
 		"build-jvm": prexec.RunBuildJVM,
 		"test-jvm":  prexec.RunTestJVM,
+	}
+	return reportResult(runners[sub](ctx, opts), stderr)
+}
+
+func runRustStep(ctx context.Context, sub string, args []string, stdout, stderr io.Writer) int {
+	fs := newFlagSet(sub, stderr)
+	repoPath := fs.String(flagRepo, ".", flagRepoDesc)
+	dir := fs.String(flagDir, ".", "directory containing Cargo.toml relative to repo")
+	clippyArgs := fs.String("clippy-args", "-- -D warnings", "additional arguments appended to cargo clippy --all-targets")
+	sourceBranch := fs.String(flagSourceBranch, "", flagSourceBranchDesc)
+	remoteURL := fs.String(flagRemoteURL, "", flagRemoteURLDesc)
+	if err := fs.Parse(args); err != nil {
+		return 1
+	}
+	opts := prexec.RustStepOptions{
+		RepoPath:     *repoPath,
+		Dir:          *dir,
+		ClippyArgs:   *clippyArgs,
+		SourceBranch: *sourceBranch,
+		RemoteURL:    *remoteURL,
+		Stdout:       stdout,
+		Stderr:       stderr,
+	}
+	runners := map[string]func(context.Context, prexec.RustStepOptions) error{
+		"fmt-rust":   prexec.RunFmtRust,
+		"lint-rust":  prexec.RunLintRust,
+		"build-rust": prexec.RunBuildRust,
+		"test-rust":  prexec.RunTestRust,
 	}
 	return reportResult(runners[sub](ctx, opts), stderr)
 }
