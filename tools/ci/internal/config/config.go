@@ -10,13 +10,10 @@ import (
 
 // Config aggregates environment configuration for CI tool executables.
 type Config struct {
-	APIURL      string
-	ProjectID   string
-	MRIID       string
-	GeminiToken string
-	ClaudeToken string
-	// GitLabToken holds whichever of GeminiToken/ClaudeToken is configured, for binaries that
-	// only need GitLab API access (mr-gate, mr-labeler) and are indifferent to LLM provider.
+	APIURL    string
+	ProjectID string
+	MRIID     string
+	// GitLabToken holds the merge request API credential for binaries that only need GitLab API access.
 	GitLabToken          string
 	GeminiModel          string
 	GeminiKey            string
@@ -26,34 +23,22 @@ type Config struct {
 	ClaudeTimeoutMinutes int
 }
 
-// defaultEnvFilePath is the dotenv path LoadEnvFile applies when present in the process
-// working directory. Process environment variables always take precedence over file entries.
+// defaultEnvFilePath names the optional dotenv file yielding to existing process environment entries.
 const defaultEnvFilePath = ".env"
 
-// LoadEnvFile populates Config from the process environment after optionally applying
-// KEY=VALUE pairs from defaultEnvFilePath. Existing process environment entries are never
-// overwritten by the file. Essential GitLab CI variables trigger immediate failure if missing;
-// provider keys are deferred to individual command binaries to accommodate modular job execution.
+// LoadEnvFile populates Config with process entries taking precedence over defaultEnvFilePath,
+// deferring provider key validation to command binaries to support modular job execution.
 func LoadEnvFile() Config {
 	applyEnvFile(defaultEnvFilePath)
 	return loadFromProcessEnv()
 }
 
-// loadFromProcessEnv reads configuration exclusively from the process environment.
 func loadFromProcessEnv() Config {
-	claudeToken := lookupEnv(ClaudeReviewTokenEnvName, "")
-	geminiToken := lookupEnv(GeminiReviewTokenEnvName, "")
-	gitlabToken := claudeToken
-	if gitlabToken == "" {
-		gitlabToken = geminiToken
-	}
 	return Config{
 		APIURL:               requireEnvVar("CI_API_V4_URL", ""),
 		ProjectID:            requireEnvVar("CI_PROJECT_ID", ""),
 		MRIID:                requireEnvVar("CI_MERGE_REQUEST_IID", ""),
-		GeminiToken:          geminiToken,
-		ClaudeToken:          claudeToken,
-		GitLabToken:          gitlabToken,
+		GitLabToken:          ResolveGitLabToken(),
 		GeminiModel:          lookupEnv("GEMINI_MODEL", defaultGeminiModel),
 		GeminiKey:            lookupEnv("GEMINI_API_KEY", ""),
 		ClaudeModel:          lookupEnv("CLAUDE_MODEL", defaultClaudeModel),
@@ -63,8 +48,7 @@ func loadFromProcessEnv() Config {
 	}
 }
 
-// applyEnvFile reads path as a dotenv file and sets process environment keys that are unset
-// or empty after trim. Missing files are ignored. Malformed lines are skipped.
+// applyEnvFile populates empty process keys from path while ignoring missing files and malformed entries.
 func applyEnvFile(path string) {
 	f, err := os.Open(path)
 	if err != nil {
@@ -76,32 +60,45 @@ func applyEnvFile(path string) {
 
 	scanner := bufio.NewScanner(f)
 	for scanner.Scan() {
-		line := strings.TrimSpace(scanner.Text())
-		if line == "" || strings.HasPrefix(line, "#") {
-			continue
-		}
-		if strings.HasPrefix(line, "export ") {
-			line = strings.TrimSpace(strings.TrimPrefix(line, "export "))
-		}
-		key, value, ok := strings.Cut(line, "=")
-		if !ok {
-			continue
-		}
-		key = strings.TrimSpace(key)
-		if key == "" {
-			continue
-		}
-		value = strings.TrimSpace(value)
-		if len(value) >= 2 {
-			if (value[0] == '"' && value[len(value)-1] == '"') || (value[0] == '\'' && value[len(value)-1] == '\'') {
-				value = value[1 : len(value)-1]
-			}
-		}
-		if strings.TrimSpace(os.Getenv(key)) != "" {
+		key, value, ok := parseDotEnvLine(scanner.Text())
+		if !ok || strings.TrimSpace(os.Getenv(key)) != "" {
 			continue
 		}
 		_ = os.Setenv(key, value)
 	}
+	if err := scanner.Err(); err != nil {
+		fmt.Fprintf(os.Stderr, "Warning: failed to read %s: %v\n", path, err)
+	}
+}
+
+func parseDotEnvLine(raw string) (key, value string, ok bool) {
+	line := strings.TrimSpace(raw)
+	if line == "" || strings.HasPrefix(line, "#") {
+		return "", "", false
+	}
+	if after, found := strings.CutPrefix(line, "export "); found {
+		line = strings.TrimSpace(after)
+	}
+	key, value, ok = strings.Cut(line, "=")
+	if !ok {
+		return "", "", false
+	}
+	key = strings.TrimSpace(key)
+	if key == "" {
+		return "", "", false
+	}
+	return key, stripMatchingQuotes(strings.TrimSpace(value)), true
+}
+
+func stripMatchingQuotes(value string) string {
+	if len(value) < 2 {
+		return value
+	}
+	first, last := value[0], value[len(value)-1]
+	if (first == '"' && last == '"') || (first == '\'' && last == '\'') {
+		return value[1 : len(value)-1]
+	}
+	return value
 }
 
 func requireEnvVar(name, def string) string {
