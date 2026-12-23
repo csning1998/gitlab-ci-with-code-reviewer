@@ -61,15 +61,18 @@ fmt:jvm:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $JVM_FMT_CMD != ""'
       changes: $[[ inputs.jvm_globs ]]
   script:
-    - (cd "$[[ inputs.jvm_dir ]]" && $JVM_FMT_CMD)
-    - |
-      ./fmt-commit-pusher --message "style: jvm format" \
-        --remote-url "https://${CI_SERVER_HOST}/${CI_PROJECT_PATH}.git"
+    - >-
+      ./pr-exec fmt-jvm
+      --dir "$[[ inputs.jvm_dir ]]"
+      --cmd "$JVM_FMT_CMD"
+      --remote-url "https://${CI_SERVER_HOST}/${CI_PROJECT_PATH}.git"
 
 lint:jvm:
   extends: .jvm-base
   stage: lint
   needs:
+    - job: fmt:prepare-pusher
+      artifacts: true
     - job: fmt:jvm
       optional: true
   variables:
@@ -78,43 +81,26 @@ lint:jvm:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $JVM_LINT_CMD != ""'
       changes: $[[ inputs.jvm_globs ]]
   script:
-    - cd "$[[ inputs.jvm_dir ]]"
-    - $JVM_LINT_CMD
+    - ./pr-exec lint-jvm --dir "$[[ inputs.jvm_dir ]]" --cmd "$JVM_LINT_CMD"
 
 build:jvm:
   extends: .jvm-base
   stage: build
   needs:
+    - job: fmt:prepare-pusher
+      artifacts: true
     - job: fmt:jvm
       optional: true
   script:
-    - cd "$[[ inputs.jvm_dir ]]"
-    - |
-      if [ "$[[ inputs.build_tool ]]" = "gradle" ]; then
-        if [ -x ./gradlew ]; then
-          ./gradlew assemble
-        else
-          gradle assemble
-        fi
-      else
-        mvn -B -DskipTests package
-      fi
+    - ./pr-exec build-jvm --dir "$[[ inputs.jvm_dir ]]" --build-tool "$[[ inputs.build_tool ]]"
 
 test:jvm:
   extends: .jvm-base
   stage: test
   needs:
+    - job: fmt:prepare-pusher
+      artifacts: true
     - job: build:jvm
       optional: true
   script:
-    - cd "$[[ inputs.jvm_dir ]]"
-    - |
-      if [ "$[[ inputs.build_tool ]]" = "gradle" ]; then
-        if [ -x ./gradlew ]; then
-          ./gradlew test
-        else
-          gradle test
-        fi
-      else
-        mvn -B test
-      fi
+    - ./pr-exec test-jvm --dir "$[[ inputs.jvm_dir ]]" --build-tool "$[[ inputs.build_tool ]]"

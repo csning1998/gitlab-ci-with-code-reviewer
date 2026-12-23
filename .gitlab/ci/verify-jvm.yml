@@ -137,3 +137,20 @@ verify:jvm-source-level:
         echo "generics were accepted at -source 1.4, so the source level is not enforced"
         exit 1
       fi
+
+verify:jvm-pr-exec:
+  stage: build
+  image: "maven:3.9.16-eclipse-temurin-25"
+  needs:
+    - job: fmt:prepare-pusher
+      artifacts: true
+  interruptible: true
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+      changes:
+        - templates/lang-jvm.yml
+        - fixtures/jvm-canary/**/*
+        - .gitlab/ci/verify-jvm.yml
+  script:
+    - ./pr-exec build-jvm --dir fixtures/jvm-canary --build-tool maven
+    - ./pr-exec test-jvm --dir fixtures/jvm-canary --build-tool maven
