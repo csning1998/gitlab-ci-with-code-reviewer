@@ -13,44 +13,49 @@ const (
 	processTokenValue = "process-token"
 )
 
-// clearCredentialEnv unsets every variable the GitLab credential resolvers read.
+// clearCredentialEnv unsets the active and legacy GitLab token variables before each test.
 func clearCredentialEnv(t *testing.T) {
 	t.Helper()
-	for _, name := range gitLabTokenEnvNames {
+	for _, name := range []string{ReviewTokenEnvName, "CLAUDE_MR_REVIEWER", "GEMINI_MR_REVIEWER"} {
 		t.Setenv(name, "")
 	}
 }
 
-func TestResolveGitLabToken_PrefersNeutralVariable(t *testing.T) {
+func TestResolveGitLabToken_ReadsReviewVariable(t *testing.T) {
 	clearCredentialEnv(t)
 	t.Setenv(ReviewTokenEnvName, reviewTokenValue)
-	t.Setenv(ClaudeReviewTokenEnvName, claudeTokenValue)
+	t.Setenv("CLAUDE_MR_REVIEWER", claudeTokenValue)
 
 	if got := ResolveGitLabToken(); got != reviewTokenValue {
 		t.Errorf("ResolveGitLabToken() = %q, want %q", got, reviewTokenValue)
 	}
 }
 
-func TestResolveGitLabToken_FallsBackToProviderVariables(t *testing.T) {
+func TestResolveGitLabToken_IgnoresLegacyVariables(t *testing.T) {
 	tests := []struct {
 		name string
 		env  map[string]string
 		want string
 	}{
 		{
-			name: "claude fallback",
-			env:  map[string]string{ClaudeReviewTokenEnvName: claudeTokenValue},
-			want: claudeTokenValue,
+			name: "claude legacy variable ignored",
+			env:  map[string]string{"CLAUDE_MR_REVIEWER": claudeTokenValue},
+			want: "",
 		},
 		{
-			name: "gemini fallback",
-			env:  map[string]string{GeminiReviewTokenEnvName: geminiTokenValue},
-			want: geminiTokenValue,
+			name: "gemini legacy variable ignored",
+			env:  map[string]string{"GEMINI_MR_REVIEWER": geminiTokenValue},
+			want: "",
 		},
 		{
-			name: "claude precedes gemini",
-			env:  map[string]string{ClaudeReviewTokenEnvName: claudeTokenValue, GeminiReviewTokenEnvName: geminiTokenValue},
-			want: claudeTokenValue,
+			name: "both legacy variables ignored",
+			env:  map[string]string{"CLAUDE_MR_REVIEWER": claudeTokenValue, "GEMINI_MR_REVIEWER": geminiTokenValue},
+			want: "",
+		},
+		{
+			name: "whitespace only neutral variable returns empty",
+			env:  map[string]string{ReviewTokenEnvName: "   "},
+			want: "",
 		},
 		{
 			name: "none configured",

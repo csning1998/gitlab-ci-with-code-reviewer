@@ -12,7 +12,7 @@ func clearRequiredEnv(t *testing.T) {
 	t.Helper()
 	for _, name := range []string{
 		"CI_API_V4_URL", "CI_PROJECT_ID", "CI_MERGE_REQUEST_IID",
-		ReviewTokenEnvName, ClaudeReviewTokenEnvName, GeminiReviewTokenEnvName,
+		ReviewTokenEnvName, "CLAUDE_MR_REVIEWER", "GEMINI_MR_REVIEWER",
 		"GEMINI_MODEL", "GEMINI_API_KEY", "CLAUDE_MODEL", "CLAUDE_API_KEY",
 		"CLAUDE_MAX_TOKENS", "CLAUDE_TIMEOUT_MINUTES",
 	} {
@@ -86,6 +86,17 @@ func TestLoadEnvFile_GitLabTokenEmptyWhenUnset(t *testing.T) {
 	cfg := LoadEnvFile()
 	if cfg.GitLabToken != "" {
 		t.Errorf("LoadEnvFile().GitLabToken = %q, want empty when no token variable is set", cfg.GitLabToken)
+	}
+}
+
+func TestLoadEnvFile_GitLabTokenIgnoresLegacyVariables(t *testing.T) {
+	clearRequiredEnv(t)
+	t.Setenv("CLAUDE_MR_REVIEWER", claudeTokenValue)
+	t.Setenv("GEMINI_MR_REVIEWER", geminiTokenValue)
+
+	cfg := LoadEnvFile()
+	if cfg.GitLabToken != "" {
+		t.Errorf("LoadEnvFile().GitLabToken = %q, want empty when only legacy variables are set", cfg.GitLabToken)
 	}
 }
 

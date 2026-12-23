@@ -33,8 +33,6 @@ func executeReviewSubprocessInDir(t *testing.T, dir string, extraEnv ...string) 
 		"CI_API_V4_URL=https://gitlab.example.com/api/v4",
 		"CI_PROJECT_ID=1",
 		"CI_MERGE_REQUEST_IID=2",
-		config.ClaudeReviewTokenEnvName + "=",
-		config.GeminiReviewTokenEnvName + "=",
 		"CLAUDE_API_KEY=",
 		"GEMINI_API_KEY=",
 		"OPENAI_API_KEY=",

@@ -24,8 +24,6 @@ func executeMRGateSubprocess(t *testing.T, extraEnv ...string) (exitCode int, st
 		"CI_PROJECT_ID=1",
 		"CI_MERGE_REQUEST_IID=2",
 		config.ReviewTokenEnvName + "=" + testutil.GitLabToken,
-		config.ClaudeReviewTokenEnvName + "=",
-		config.GeminiReviewTokenEnvName + "=",
 	}
 	cmd.Env = append(os.Environ(), append(baseEnv, extraEnv...)...)
 	var outBuf, errBuf bytes.Buffer
