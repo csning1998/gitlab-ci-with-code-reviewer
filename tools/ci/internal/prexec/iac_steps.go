@@ -8,6 +8,8 @@ import (
 	"strings"
 )
 
+const defaultAnsibleDir = "ansible"
+
 // IaCStepOptions configures Terraform, Packer, and Ansible pipeline subcommands.
 type IaCStepOptions struct {
 	RepoPath       string
@@ -57,7 +59,7 @@ func RunFmtPacker(ctx context.Context, opts IaCStepOptions) error {
 // RunLintAnsible runs ansible-lint inside Dir with ANSIBLE_CONFIG resolution for runner checkouts.
 func RunLintAnsible(ctx context.Context, opts IaCStepOptions) error {
 	repoPath := resolveRepoPath(opts.RepoPath)
-	dir := firstNonEmpty(opts.Dir, "ansible")
+	dir := firstNonEmpty(opts.Dir, defaultAnsibleDir)
 	workDir := filepath.Join(repoPath, dir)
 	extraEnv := resolveAnsibleConfigEnv(repoPath, dir, opts.ConfigPath)
 	var args []string
@@ -70,9 +72,9 @@ func RunLintAnsible(ctx context.Context, opts IaCStepOptions) error {
 
 // RunSecurityCheckovAnsible scans Dir with Checkov using the ansible framework and --soft-fail.
 func RunSecurityCheckovAnsible(ctx context.Context, opts IaCStepOptions) error {
-	dir := firstNonEmpty(opts.Dir, "ansible")
+	dir := firstNonEmpty(opts.Dir, defaultAnsibleDir)
 	return resolveExec(opts.Exec)(ctx, resolveRepoPath(opts.RepoPath), nil, resolveWriter(opts.Stdout), resolveWriter(opts.Stderr),
-		"checkov", "--directory", dir, "--framework", "ansible", "--compact", "--quiet", "--soft-fail")
+		"checkov", "--directory", dir, "--framework", defaultAnsibleDir, "--compact", "--quiet", "--soft-fail")
 }
 
 func resolveAnsibleConfigEnv(repoPath, dir, configPath string) []string {

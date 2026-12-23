@@ -10,6 +10,8 @@ import (
 	"strings"
 )
 
+const buildSubcommand = "build"
+
 // DefaultCIBinaries lists all compiled Go CI binaries distributed by the repository.
 var DefaultCIBinaries = []string{
 	"auto-tag",
@@ -83,7 +85,7 @@ func RunPrepareBins(ctx context.Context, opts PrepareBinsOptions) error {
 	switch strings.TrimSpace(opts.Mode) {
 	case "copy":
 		return copyBinaries(opts.SrcDir, outDir, bins)
-	case "build":
+	case buildSubcommand:
 		return buildBinaries(ctx, opts, outDir, bins)
 	default:
 		return fmt.Errorf("unsupported prepare-bins mode %q: want copy or build", opts.Mode)
@@ -111,7 +113,7 @@ func buildBinaries(ctx context.Context, opts PrepareBinsOptions, outDir string, 
 	env := []string{"CGO_ENABLED=0", "GOTOOLCHAIN=auto"}
 	for _, bin := range bins {
 		dest := filepath.Join(absOut, bin)
-		if err := execFn(ctx, modDir, env, stdout, stderr, "go", "build", "-trimpath", "-ldflags=-s -w", "-o", dest, "./cmd/"+bin); err != nil {
+		if err := execFn(ctx, modDir, env, stdout, stderr, "go", buildSubcommand, "-trimpath", "-ldflags=-s -w", "-o", dest, "./cmd/"+bin); err != nil {
 			return fmt.Errorf("build %s: %w", bin, err)
 		}
 	}
@@ -155,7 +157,7 @@ func executeBuildahPush(ctx context.Context, opts ImageStepOptions, repoPath, im
 	buildRef := image + ":build"
 	commands := [][]string{
 		{"login", "-u", opts.RegistryUser, "-p", opts.RegistryPassword, opts.Registry},
-		{"build", "--build-arg", "CI_JOB_TOKEN=" + opts.JobToken, "-t", buildRef, "-f", "tools/ci/Dockerfile", "tools/ci"},
+		{buildSubcommand, "--build-arg", "CI_JOB_TOKEN=" + opts.JobToken, "-t", buildRef, "-f", "tools/ci/Dockerfile", "tools/ci"},
 		{"tag", buildRef, targetRef},
 		{"push", targetRef},
 	}

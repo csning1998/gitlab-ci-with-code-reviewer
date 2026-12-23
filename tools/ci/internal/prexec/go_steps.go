@@ -17,6 +17,7 @@ const (
 	defaultGoDir          = "tools/ci"
 	defaultGoFmtPath      = "./tools"
 	defaultGolangciConfig = "../../.gitlab/golangci.yml"
+	allPackagesPattern    = "./..."
 	gotestsumModule       = "gotest.tools/gotestsum@v1.13.0"
 )
 
@@ -58,7 +59,7 @@ func RunBuildGo(ctx context.Context, opts GoStepOptions) error {
 	if err != nil {
 		return err
 	}
-	return resolveExec(opts.Exec)(ctx, workDir, extraEnv, resolveWriter(opts.Stdout), resolveWriter(opts.Stderr), "go", "build", "./...")
+	return resolveExec(opts.Exec)(ctx, workDir, extraEnv, resolveWriter(opts.Stdout), resolveWriter(opts.Stderr), "go", "build", allPackagesPattern)
 }
 
 // RunLintGo prepares private module access and runs golangci-lint with GolangciConfig inside GoDir.
@@ -69,7 +70,7 @@ func RunLintGo(ctx context.Context, opts GoStepOptions) error {
 	}
 	cfgPath := firstNonEmpty(opts.GolangciConfig, defaultGolangciConfig)
 	return resolveExec(opts.Exec)(ctx, workDir, extraEnv, resolveWriter(opts.Stdout), resolveWriter(opts.Stderr),
-		"golangci-lint", "run", "-c", cfgPath, "./...")
+		"golangci-lint", "run", "-c", cfgPath, allPackagesPattern)
 }
 
 // RunTestGo prepares private module access, ensures gotestsum exists, and runs coverage tests inside GoDir.
@@ -86,7 +87,7 @@ func RunTestGo(ctx context.Context, opts GoStepOptions) error {
 		}
 	}
 	return execFn(ctx, workDir, extraEnv, stdout, stderr,
-		"gotestsum", "--junitfile", "report.xml", "--", "-coverprofile=coverage.out", "./...")
+		"gotestsum", "--junitfile", "report.xml", "--", "-coverprofile=coverage.out", allPackagesPattern)
 }
 
 func prepareGoCommand(ctx context.Context, opts GoStepOptions) (string, []string, error) {

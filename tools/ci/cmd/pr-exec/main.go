@@ -13,6 +13,13 @@ import (
 	"ci-tools/internal/prexec"
 )
 
+const (
+	flagRepo      = "repo"
+	flagRepoDesc  = "path to git repository"
+	flagCommitTag = "commit-tag"
+	envCommitTag  = "CI_COMMIT_TAG"
+)
+
 func runSubcommand(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	if len(args) == 0 {
 		_, _ = fmt.Fprintln(stderr, "Error: subcommand required")
@@ -66,12 +73,12 @@ func runPrepareBins(ctx context.Context, args []string, stdout, stderr io.Writer
 
 func runImageStep(ctx context.Context, sub string, args []string, stdout, stderr io.Writer) int {
 	fs := newFlagSet(sub, stderr)
-	repoPath := fs.String("repo", ".", "path to git repository")
+	repoPath := fs.String(flagRepo, ".", flagRepoDesc)
 	registry := fs.String("registry", os.Getenv("CI_REGISTRY"), "container registry host")
 	registryUser := fs.String("registry-user", os.Getenv("CI_REGISTRY_USER"), "container registry username")
 	registryPassword := fs.String("registry-password", os.Getenv("CI_REGISTRY_PASSWORD"), "container registry password")
 	registryImage := fs.String("registry-image", os.Getenv("CI_REGISTRY_IMAGE"), "container image repository path")
-	commitTag := fs.String("commit-tag", os.Getenv("CI_COMMIT_TAG"), "bare release tag")
+	commitTag := fs.String(flagCommitTag, os.Getenv(envCommitTag), "bare release tag")
 	jobToken := fs.String("job-token", os.Getenv(config.JobTokenEnvName), "CI job token passed as build arg")
 	if err := fs.Parse(args); err != nil {
 		return 1
@@ -95,7 +102,7 @@ func runImageStep(ctx context.Context, sub string, args []string, stdout, stderr
 
 func runSonarStep(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	fs := newFlagSet("security-sonarqube", stderr)
-	repoPath := fs.String("repo", ".", "path to git repository")
+	repoPath := fs.String(flagRepo, ".", flagRepoDesc)
 	hostURL := fs.String("host-url", "", "SonarQube host URL")
 	token := fs.String("token", "", "SonarQube token")
 	projectKey := fs.String("project-key", "", "SonarQube project key")
@@ -117,7 +124,7 @@ func runSonarStep(ctx context.Context, args []string, stdout, stderr io.Writer) 
 
 func runPublishCatalog(args []string, stdout, stderr io.Writer) int {
 	fs := newFlagSet("publish-catalog", stderr)
-	commitTag := fs.String("commit-tag", os.Getenv("CI_COMMIT_TAG"), "bare release tag")
+	commitTag := fs.String(flagCommitTag, os.Getenv(envCommitTag), "bare release tag")
 	if err := fs.Parse(args); err != nil {
 		return 1
 	}
@@ -126,7 +133,7 @@ func runPublishCatalog(args []string, stdout, stderr io.Writer) int {
 
 func runCoreStep(ctx context.Context, sub string, args []string, stdout, stderr io.Writer) int {
 	fs := newFlagSet(sub, stderr)
-	repoPath := fs.String("repo", ".", "path to git repository")
+	repoPath := fs.String(flagRepo, ".", flagRepoDesc)
 	baseSHA := fs.String("base-sha", "", "diff base commit SHA")
 	headSHA := fs.String("head-sha", "", "diff head commit SHA")
 	commitlintConfig := fs.String("commitlint-config", "", "commitlint configuration file path")
@@ -152,7 +159,7 @@ func runCoreStep(ctx context.Context, sub string, args []string, stdout, stderr 
 
 func runGoStep(ctx context.Context, sub string, args []string, stdout, stderr io.Writer) int {
 	fs := newFlagSet(sub, stderr)
-	repoPath := fs.String("repo", ".", "path to git repository")
+	repoPath := fs.String(flagRepo, ".", flagRepoDesc)
 	goDir := fs.String("go-dir", "tools/ci", "Go module directory relative to repo")
 	fmtPath := fs.String("fmt-path", "./tools", "path passed to gofmt -w")
 	golangciConfig := fs.String("golangci-config", "../../.gitlab/golangci.yml", "golangci-lint config path relative to go-dir")
@@ -182,7 +189,7 @@ func runGoStep(ctx context.Context, sub string, args []string, stdout, stderr io
 
 func runIaCStep(ctx context.Context, sub string, args []string, stdout, stderr io.Writer) int {
 	fs := newFlagSet(sub, stderr)
-	repoPath := fs.String("repo", ".", "path to git repository")
+	repoPath := fs.String(flagRepo, ".", flagRepoDesc)
 	dir := fs.String("dir", "", "target IaC directory")
 	configPath := fs.String("config-path", "", "fallback ansible.cfg path relative to repo")
 	lintConfigPath := fs.String("lint-config-path", "", "optional ansible-lint config path")
@@ -215,7 +222,7 @@ func runIaCStep(ctx context.Context, sub string, args []string, stdout, stderr i
 
 func runPackageTerraformModule(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	fs := newFlagSet("package-tf-module", stderr)
-	commitTag := fs.String("commit-tag", os.Getenv("CI_COMMIT_TAG"), "release tag")
+	commitTag := fs.String(flagCommitTag, os.Getenv(envCommitTag), "release tag")
 	tagPrefix := fs.String("tag-prefix", "", "tag prefix stripped before semver validation")
 	moduleDir := fs.String("module-dir", ".", "Terraform module directory")
 	moduleName := fs.String("module-name", os.Getenv("CI_PROJECT_NAME"), "module name")
