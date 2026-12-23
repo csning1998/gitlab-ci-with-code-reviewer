@@ -21,6 +21,7 @@ const (
 	flagSourceBranchDesc = "MR source branch for fmt push"
 	flagRemoteURL        = "remote-url"
 	flagRemoteURLDesc    = "git remote URL for fmt push"
+	flagDir              = "dir"
 )
 
 func runSubcommand(ctx context.Context, args []string, stdout, stderr io.Writer) int {
@@ -48,6 +49,8 @@ func runSubcommand(ctx context.Context, args []string, stdout, stderr io.Writer)
 		return runPackageTerraformModule(ctx, rest, stdout, stderr)
 	case "fmt-c-cpp", "lint-c-cpp", "build-c-cpp":
 		return runCCppStep(ctx, sub, rest, stdout, stderr)
+	case "fmt-jvm", "lint-jvm", "build-jvm", "test-jvm":
+		return runJVMStep(ctx, sub, rest, stdout, stderr)
 	default:
 		_, _ = fmt.Fprintf(stderr, "Error: unknown subcommand %q\n", sub)
 		return 1
@@ -195,7 +198,7 @@ func runGoStep(ctx context.Context, sub string, args []string, stdout, stderr io
 func runIaCStep(ctx context.Context, sub string, args []string, stdout, stderr io.Writer) int {
 	fs := newFlagSet(sub, stderr)
 	repoPath := fs.String(flagRepo, ".", flagRepoDesc)
-	dir := fs.String("dir", "", "target IaC directory")
+	dir := fs.String(flagDir, "", "target IaC directory")
 	configPath := fs.String("config-path", "", "fallback ansible.cfg path relative to repo")
 	lintConfigPath := fs.String("lint-config-path", "", "optional ansible-lint config path")
 	checkovSkip := fs.String("checkov-skip", "", "comma-separated Checkov skip IDs")
@@ -264,7 +267,7 @@ func runPackageTerraformModule(ctx context.Context, args []string, stdout, stder
 func runCCppStep(ctx context.Context, sub string, args []string, stdout, stderr io.Writer) int {
 	fs := newFlagSet(sub, stderr)
 	repoPath := fs.String(flagRepo, ".", flagRepoDesc)
-	dir := fs.String("dir", ".", "directory containing Makefile relative to repo")
+	dir := fs.String(flagDir, ".", "directory containing Makefile relative to repo")
 	target := fs.String("target", "all", "make target executed by build-c-cpp")
 	style := fs.String("clang-format-style", "file", "value passed to clang-format --style")
 	sourceBranch := fs.String(flagSourceBranch, "", flagSourceBranchDesc)
@@ -286,6 +289,36 @@ func runCCppStep(ctx context.Context, sub string, args []string, stdout, stderr 
 		"fmt-c-cpp":   prexec.RunFmtCCpp,
 		"lint-c-cpp":  prexec.RunLintCCpp,
 		"build-c-cpp": prexec.RunBuildCCpp,
+	}
+	return reportResult(runners[sub](ctx, opts), stderr)
+}
+
+func runJVMStep(ctx context.Context, sub string, args []string, stdout, stderr io.Writer) int {
+	fs := newFlagSet(sub, stderr)
+	repoPath := fs.String(flagRepo, ".", flagRepoDesc)
+	dir := fs.String(flagDir, ".", "directory containing pom.xml or build.gradle relative to repo")
+	buildTool := fs.String("build-tool", "maven", "JVM build tool: maven or gradle")
+	cmd := fs.String("cmd", "", "shell command executed by fmt-jvm or lint-jvm")
+	sourceBranch := fs.String(flagSourceBranch, "", flagSourceBranchDesc)
+	remoteURL := fs.String(flagRemoteURL, "", flagRemoteURLDesc)
+	if err := fs.Parse(args); err != nil {
+		return 1
+	}
+	opts := prexec.JVMStepOptions{
+		RepoPath:     *repoPath,
+		Dir:          *dir,
+		BuildTool:    *buildTool,
+		Cmd:          *cmd,
+		SourceBranch: *sourceBranch,
+		RemoteURL:    *remoteURL,
+		Stdout:       stdout,
+		Stderr:       stderr,
+	}
+	runners := map[string]func(context.Context, prexec.JVMStepOptions) error{
+		"fmt-jvm":   prexec.RunFmtJVM,
+		"lint-jvm":  prexec.RunLintJVM,
+		"build-jvm": prexec.RunBuildJVM,
+		"test-jvm":  prexec.RunTestJVM,
 	}
 	return reportResult(runners[sub](ctx, opts), stderr)
 }

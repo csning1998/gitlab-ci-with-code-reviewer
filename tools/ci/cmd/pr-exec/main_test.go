@@ -34,6 +34,10 @@ var allSubcommands = []string{
 	"fmt-c-cpp",
 	"lint-c-cpp",
 	"build-c-cpp",
+	"fmt-jvm",
+	"lint-jvm",
+	"build-jvm",
+	"test-jvm",
 }
 
 func writeTestFile(t *testing.T, path string, mode os.FileMode) {
@@ -222,6 +226,32 @@ func TestRunCCppStep_Contract(t *testing.T) {
 				t.Fatalf("exit code = %d, want %d (stderr=%q)", got, tc.wantCode, stderr.String())
 			}
 			if tc.wantErr != "" && !strings.Contains(stderr.String(), tc.wantErr) {
+				t.Errorf("stderr = %q, want substring %q", stderr.String(), tc.wantErr)
+			}
+		})
+	}
+}
+
+func TestRunJVMStep_Contract(t *testing.T) {
+	emptyDir := t.TempDir()
+	tests := []struct {
+		name    string
+		args    []string
+		wantErr string
+	}{
+		{name: "fmt-jvm rejects empty cmd", args: []string{"fmt-jvm", "--repo=" + emptyDir}, wantErr: "command is required"},
+		{name: "lint-jvm rejects empty cmd", args: []string{"lint-jvm", "--repo=" + emptyDir}, wantErr: "command is required"},
+		{name: "build-jvm rejects unsupported tool", args: []string{"build-jvm", "--repo=" + emptyDir, "--build-tool=sbt"}, wantErr: "unsupported build tool"},
+		{name: "test-jvm rejects unsupported tool", args: []string{"test-jvm", "--repo=" + emptyDir, "--build-tool=ant"}, wantErr: "unsupported build tool"},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			var stdout, stderr bytes.Buffer
+			if got := runSubcommand(context.Background(), tc.args, &stdout, &stderr); got != 1 {
+				t.Fatalf("exit code = %d, want 1 (stderr=%q)", got, stderr.String())
+			}
+			if !strings.Contains(stderr.String(), tc.wantErr) {
 				t.Errorf("stderr = %q, want substring %q", stderr.String(), tc.wantErr)
 			}
 		})
