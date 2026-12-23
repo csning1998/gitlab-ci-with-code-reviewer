@@ -33,37 +33,33 @@ fmt:go:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
       changes: $[[ inputs.go_globs ]]
   script:
-    - gofmt -w $[[ inputs.go_fmt_path ]]
-    - |
-      ./fmt-commit-pusher --message "style: gofmt" \
-        --remote-url "https://${CI_SERVER_HOST}/${CI_PROJECT_PATH}.git"
+    - >-
+      ./pr-exec fmt-go
+      --fmt-path "$[[ inputs.go_fmt_path ]]"
+      --remote-url "https://${CI_SERVER_HOST}/${CI_PROJECT_PATH}.git"
 
 build:go:
   stage: build
   image: '$[[ inputs.go_image ]]'
   needs:
+    - job: fmt:prepare-pusher
+      artifacts: true
     - job: fmt:go
       optional: true
   variables:
     GOPRIVATE: '${CI_SERVER_HOST}/${CI_PROJECT_ROOT_NAMESPACE}/*'
-  before_script:
-    - apk add --no-cache git
-    - |
-      if [ -n "${CI_JOB_TOKEN}" ]; then
-        git config --global \
-          url."https://gitlab-ci-token:${CI_JOB_TOKEN}@${CI_SERVER_HOST}/".insteadOf "https://${CI_SERVER_HOST}/"
-      fi
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
       changes: $[[ inputs.go_globs ]]
   script:
-    - cd $[[ inputs.go_dir ]]
-    - go build ./...
+    - ./pr-exec build-go --go-dir "$[[ inputs.go_dir ]]"
 
 test:go:
   stage: test
   image: '$[[ inputs.go_image ]]'
   needs:
+    - job: fmt:prepare-pusher
+      artifacts: true
     - job: build:go
       optional: true
   interruptible: true
@@ -72,17 +68,8 @@ test:go:
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
       changes: $[[ inputs.go_globs ]]
-  before_script:
-    - apk add --no-cache git
-    - |
-      if [ -n "${CI_JOB_TOKEN}" ]; then
-        git config --global \
-          url."https://gitlab-ci-token:${CI_JOB_TOKEN}@${CI_SERVER_HOST}/".insteadOf "https://${CI_SERVER_HOST}/"
-      fi
-    - go install gotest.tools/gotestsum@v1.13.0
   script:
-    - cd $[[ inputs.go_dir ]]
-    - gotestsum --junitfile report.xml -- -coverprofile=coverage.out ./...
+    - ./pr-exec test-go --go-dir "$[[ inputs.go_dir ]]"
   artifacts:
     reports:
       junit: $[[ inputs.go_dir ]]/report.xml
@@ -94,21 +81,18 @@ lint:go:
   stage: lint
   image: '$[[ inputs.golangci_image ]]'
   needs:
+    - job: fmt:prepare-pusher
+      artifacts: true
     - job: build:go
       optional: true
   interruptible: true
   variables:
     GOPRIVATE: '${CI_SERVER_HOST}/${CI_PROJECT_ROOT_NAMESPACE}/*'
-  before_script:
-    - apk add --no-cache git
-    - |
-      if [ -n "${CI_JOB_TOKEN}" ]; then
-        git config --global \
-          url."https://gitlab-ci-token:${CI_JOB_TOKEN}@${CI_SERVER_HOST}/".insteadOf "https://${CI_SERVER_HOST}/"
-      fi
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
       changes: $[[ inputs.go_globs ]]
   script:
-    - cd $[[ inputs.go_dir ]]
-    - golangci-lint run -c $[[ inputs.golangci_config ]] ./...
+    - >-
+      ./pr-exec lint-go
+      --go-dir "$[[ inputs.go_dir ]]"
+      --golangci-config "$[[ inputs.golangci_config ]]"

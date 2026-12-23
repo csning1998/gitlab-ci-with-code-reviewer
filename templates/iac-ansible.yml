@@ -10,6 +10,12 @@ spec:
     ansible_dir:
       default: 'ansible'
       description: 'Directory containing Ansible playbooks and inventory files to lint and scan.'
+    ansible_config_path:
+      default: 'ansible.cfg'
+      description: 'Fallback ansible.cfg path relative to repository root when ansible_dir lacks one.'
+    ansible_lint_config_path:
+      default: ''
+      description: 'Optional ansible-lint configuration file path.'
     ansible_globs:
       type: array
       default: ['ansible/**/*', 'ansible.cfg']
@@ -19,14 +25,19 @@ lint:ansible:
   stage: lint
   image: '$[[ inputs.ansible_lint_image ]]'
   allow_failure: true
-  needs: []
+  needs:
+    - job: fmt:prepare-pusher
+      artifacts: true
   interruptible: true
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
       changes: $[[ inputs.ansible_globs ]]
   script:
-    - cd "$[[ inputs.ansible_dir ]]"
-    - ansible-lint
+    - >-
+      ./pr-exec lint-ansible
+      --dir "$[[ inputs.ansible_dir ]]"
+      --config-path "$[[ inputs.ansible_config_path ]]"
+      --lint-config-path "$[[ inputs.ansible_lint_config_path ]]"
 
 # Executes Checkov with --soft-fail to report findings without failing the pipeline.
 security:checkov-ansible:
@@ -34,11 +45,13 @@ security:checkov-ansible:
   image:
     name: '$[[ inputs.checkov_image ]]'
     entrypoint: ['']
-  needs: []
+  needs:
+    - job: fmt:prepare-pusher
+      artifacts: true
   interruptible: true
   allow_failure: true
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
       changes: $[[ inputs.ansible_globs ]]
   script:
-    - checkov --directory "$[[ inputs.ansible_dir ]]" --framework ansible --compact --quiet --soft-fail
+    - ./pr-exec security-checkov-ansible --dir "$[[ inputs.ansible_dir ]]"

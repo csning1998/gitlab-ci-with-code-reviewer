@@ -26,24 +26,17 @@ deploy:terraform-module-$[[ inputs.module_name ]]:
   stage: deploy
   image: '$[[ inputs.curl_image ]]'
   interruptible: false
+  needs:
+    - job: fmt:prepare-pusher
+      artifacts: true
   rules:
     - if: '$CI_COMMIT_TAG =~ /^$[[ inputs.tag_prefix ]]/'
   script:
-    - MODULE_NAME=$(echo "$[[ inputs.module_name ]]" | tr " _" -)
-    - MODULE_VERSION="${CI_COMMIT_TAG#$[[ inputs.tag_prefix ]]}"
-    - |
-      if ! [[ "${MODULE_VERSION}" =~ ^[0-9]+\.[0-9]+\.[0-9]+ ]]; then
-        echo "Error: MODULE_VERSION '${MODULE_VERSION}' is not valid semver." >&2
-        echo "CI_COMMIT_TAG '${CI_COMMIT_TAG}', tag_prefix '$[[ inputs.tag_prefix ]]'." >&2
-        exit 1
-      fi
-    - TAR_FILENAME="/tmp/${MODULE_NAME}-$[[ inputs.module_system ]]-${MODULE_VERSION}.tgz"
-    - |
-      UPLOAD_URL="${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/terraform/modules/${MODULE_NAME}\
-      /$[[ inputs.module_system ]]/${MODULE_VERSION}/file"
-    - |
-      tar -vczf "${TAR_FILENAME}" -C "$[[ inputs.module_dir ]]" \
-      --exclude=./.git --exclude=./.terraform --exclude='*.tfstate*' --exclude='*.tfvars' .
-    - |
-      curl --fail-with-body --location --header "JOB-TOKEN: ${CI_JOB_TOKEN}" \
-      --upload-file "${TAR_FILENAME}" "${UPLOAD_URL}"
+    - >-
+      ./pr-exec package-tf-module
+      --commit-tag "$CI_COMMIT_TAG"
+      --tag-prefix "$[[ inputs.tag_prefix ]]"
+      --module-dir "$[[ inputs.module_dir ]]"
+      --module-name "$[[ inputs.module_name ]]"
+      --module-system "$[[ inputs.module_system ]]"
+      --upload

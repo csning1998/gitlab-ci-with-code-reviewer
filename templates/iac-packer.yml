@@ -26,7 +26,7 @@ fmt:packer:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
       changes: $[[ inputs.packer_globs ]]
   script:
-    - packer fmt -recursive $[[ inputs.packer_dir ]]
-    - |
-      ./fmt-commit-pusher --message "style: packer fmt" \
-        --remote-url "https://${CI_SERVER_HOST}/${CI_PROJECT_PATH}.git"
+    - >-
+      ./pr-exec fmt-packer
+      --dir "$[[ inputs.packer_dir ]]"
+      --remote-url "https://${CI_SERVER_HOST}/${CI_PROJECT_PATH}.git"
