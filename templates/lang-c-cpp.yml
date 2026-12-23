@@ -37,54 +37,32 @@ fmt:c-cpp:
   needs:
     - job: fmt:prepare-pusher
       artifacts: true
-  before_script:
-    - |
-      if ! command -v clang-format >/dev/null 2>&1; then
-        if ! command -v apt-get >/dev/null 2>&1; then
-          echo "clang-format is absent and apt-get is unavailable." >&2
-          echo "Use a Debian-based c_image or install clang-format in the image." >&2
-          exit 1
-        fi
-        apt-get update && apt-get install -y --no-install-recommends clang-format
-      fi
   script:
-    - |
-      find . -regextype posix-extended -regex '.*\.(c|h|cpp|hpp)$' \
-        -exec clang-format --style="$[[ inputs.clang_format_style ]]" -i {} +
-    - |
-      ./fmt-commit-pusher --message "style: clang-format" \
-        --remote-url "https://${CI_SERVER_HOST}/${CI_PROJECT_PATH}.git"
+    - >-
+      ./pr-exec fmt-c-cpp
+      --clang-format-style "$[[ inputs.clang_format_style ]]"
+      --remote-url "https://${CI_SERVER_HOST}/${CI_PROJECT_PATH}.git"
 
 lint:c-cpp:
   extends: .c-cpp-base
   stage: lint
   image: '$[[ inputs.c_image ]]'
   needs:
+    - job: fmt:prepare-pusher
+      artifacts: true
     - job: fmt:c-cpp
       optional: true
-  before_script:
-    - |
-      if ! command -v cpplint >/dev/null 2>&1; then
-        if ! command -v apt-get >/dev/null 2>&1; then
-          echo "cpplint is absent and apt-get is unavailable." >&2
-          echo "Use a Debian-based c_image or install cpplint in the image." >&2
-          exit 1
-        fi
-        apt-get update && apt-get install -y --no-install-recommends python3-pip
-        pip3 install --no-cache-dir cpplint || pip3 install --no-cache-dir --break-system-packages cpplint
-      fi
   script:
-    - |
-      find . -regextype posix-extended -regex '.*\.(c|h|cpp|hpp)$' -print0 \
-        | xargs -0 --no-run-if-empty cpplint
+    - ./pr-exec lint-c-cpp
 
 build:c-cpp:
   extends: .c-cpp-base
   stage: build
   image: '$[[ inputs.c_image ]]'
   needs:
+    - job: fmt:prepare-pusher
+      artifacts: true
     - job: fmt:c-cpp
       optional: true
   script:
-    - cd "$[[ inputs.c_dir ]]"
-    - make "$[[ inputs.c_build_target ]]"
+    - ./pr-exec build-c-cpp --dir "$[[ inputs.c_dir ]]" --target "$[[ inputs.c_build_target ]]"
