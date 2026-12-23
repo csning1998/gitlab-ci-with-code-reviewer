@@ -190,3 +190,24 @@ verify:csharp-tooling:
         echo "dotnet format reported no finding against misformatted input"
         exit 1
       fi
+
+verify:csharp-pr-exec:
+  stage: build
+  image: "mcr.microsoft.com/dotnet/sdk:10.0"
+  needs:
+    - job: fmt:prepare-pusher
+      artifacts: true
+  interruptible: true
+  variables:
+    DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+    DOTNET_NOLOGO: "1"
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+      changes:
+        - templates/lang-csharp.yml
+        - fixtures/csharp-canary/**/*
+        - .gitlab/ci/verify-csharp.yml
+  script:
+    - ./pr-exec lint-csharp --dir fixtures/csharp-canary
+    - ./pr-exec build-csharp --dir fixtures/csharp-canary --configuration Release
+    - ./pr-exec test-csharp --dir fixtures/csharp-canary --configuration Release
