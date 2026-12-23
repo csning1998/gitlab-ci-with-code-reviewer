@@ -113,7 +113,7 @@ The review binary communicates with GitLab REST APIs to read merge request diffs
 
 The review engine operates as a decoupled, state-agnostic consumer:
 
-- **Key Name**: The environment MUST provide `REVIEW_MR_REVIEWER` (or backwards-compatible aliases `CLAUDE_MR_REVIEWER` / `GEMINI_MR_REVIEWER`).
+- **Key Name**: The environment MUST provide `REVIEW_MR_REVIEWER`.
 - **Token Type**: The token MUST have fine-grained permissions limited to the set below.
 - **Required Privileges**: The token MUST grant Merge Request Create, Read, and Update and Work Item Create. The token owner MUST possess at least the **`Developer`** role on the repository. (The `Reporter` role lacks permissions to resolve or update MR discussion threads).
 
@@ -131,7 +131,7 @@ The review engine operates as a decoupled, state-agnostic consumer:
         }
 
         gitlab_project_id    = module.provisioner_gitlab_project.project_id
-        legacy_alias_enabled = true
+        legacy_alias_enabled = false
     }
     ```
 
@@ -166,7 +166,7 @@ The review engine operates as a decoupled, state-agnostic consumer:
     - HTTP 200 with a non-empty `granular_scopes` identifies a fine-grained token with Personal Access Token Read, and the token passes.
     - Every other response, including HTTP 200 without `granular_scopes`, fails the job.
 4. The check fails closed. A change of the `insufficient_granular_scope` error code on GitLab fails every job until the check follows the change, and each job spends one additional request.
-5. The check covers the GitLab personal access tokens in `REVIEW_MR_REVIEWER`, `CLAUDE_MR_REVIEWER`, `GEMINI_MR_REVIEWER`, and `TAG_PUSH_TOKEN`. `CI_JOB_TOKEN`, which `fmt-commit-pusher` uses for Git pushes, has no scopes and remains excluded from the check. The Terraform provider tokens which the `administration-gitlab-project` layer reads from Bastion Vault remain excluded from the check, and the fine-grained token matrix of `parent-group-governance` governs those tokens.
+5. The check covers the GitLab personal access tokens in `REVIEW_MR_REVIEWER` and `TAG_PUSH_TOKEN`. `CI_JOB_TOKEN`, which `fmt-commit-pusher` uses for Git pushes, has no scopes and remains excluded from the check. The Terraform provider tokens which the `administration-gitlab-project` layer reads from Bastion Vault remain excluded from the check, and the fine-grained token matrix of `parent-group-governance` governs those tokens.
 
 ### Step C. Runner Setup and Network Topology
 
