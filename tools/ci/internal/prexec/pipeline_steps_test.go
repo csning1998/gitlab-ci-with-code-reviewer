@@ -10,6 +10,8 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"ci-tools/internal/config"
 )
 
 type recordedCall struct {
@@ -211,13 +213,52 @@ func TestRunBuildReviewerImage(t *testing.T) {
 
 func assertBuildahCalls(t *testing.T, calls []recordedCall, image, wantRef string) {
 	t.Helper()
+	assertBuildahCallsWithSecrets(t, calls, image, wantRef, "secret", "job-tok")
+}
+
+func assertBuildahCallsWithSecrets(t *testing.T, calls []recordedCall, image, wantRef, wantPass, wantJobToken string) {
+	t.Helper()
 	if len(calls) != 4 {
 		t.Fatalf("calls = %+v, want 4 buildah calls", calls)
 	}
-	assertCall(t, calls[0], "buildah", []string{"login", "-u", "gitlab-ci-token", "-p", "secret", "registry.gitlab.com"})
-	assertCall(t, calls[1], "buildah", []string{"build", "--build-arg", "CI_JOB_TOKEN=job-tok", "-t", image + ":build", "-f", "tools/ci/Dockerfile", "tools/ci"})
+	assertCall(t, calls[0], "buildah", []string{"login", "-u", "gitlab-ci-token", "-p", wantPass, "registry.gitlab.com"})
+	assertCall(t, calls[1], "buildah", []string{"build", "--build-arg", "CI_JOB_TOKEN=" + wantJobToken, "-t", image + ":build", "-f", "tools/ci/Dockerfile", "tools/ci"})
 	assertCall(t, calls[2], "buildah", []string{"tag", image + ":build", wantRef})
 	assertCall(t, calls[3], "buildah", []string{"push", wantRef})
+}
+
+func TestRunBuildReviewerImage_SecretFallbacks(t *testing.T) {
+	tests := []struct {
+		name     string
+		optPass  string
+		optToken string
+		wantPass string
+		wantTok  string
+	}{
+		{name: "falls back to env secrets when omitted", wantPass: "env-reg-pass", wantTok: "env-job-tok"},
+		{name: "explicit options override env secrets", optPass: "opt-reg-pass", optToken: "opt-job-tok", wantPass: "opt-reg-pass", wantTok: "opt-job-tok"},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("CI_REGISTRY_PASSWORD", "env-reg-pass")
+			t.Setenv(config.JobTokenEnvName, "env-job-tok")
+			var calls []recordedCall
+			err := RunBuildReviewerImage(context.Background(), ImageStepOptions{
+				RepoPath:         t.TempDir(),
+				Registry:         "registry.gitlab.com",
+				RegistryUser:     "gitlab-ci-token",
+				RegistryPassword: tc.optPass,
+				RegistryImage:    "registry.gitlab.com/lab/reviewer",
+				JobToken:         tc.optToken,
+				Exec:             newExecRecorder(&calls),
+			})
+			if err != nil {
+				t.Fatalf("RunBuildReviewerImage() error = %v", err)
+			}
+			assertBuildahCallsWithSecrets(t, calls, "registry.gitlab.com/lab/reviewer", "registry.gitlab.com/lab/reviewer:edge", tc.wantPass, tc.wantTok)
+		})
+	}
 }
 
 func TestRunSecurityTrivyImage(t *testing.T) {
@@ -259,7 +300,9 @@ func TestRunSecurityTrivyImage(t *testing.T) {
 func TestRunSecuritySonarQube(t *testing.T) {
 	repoDir := t.TempDir()
 	covFile := filepath.Join(repoDir, "coverage.out")
+	relCovPath := filepath.Join("tools", "ci", "coverage.out")
 	writeFixtureFile(t, covFile, 0o644)
+	writeFixtureFile(t, filepath.Join(repoDir, relCovPath), 0o644)
 
 	tests := []struct {
 		name       string
@@ -270,7 +313,9 @@ func TestRunSecuritySonarQube(t *testing.T) {
 		wantKey    string
 		wantCov    bool
 	}{
-		{name: "explicit key and existing coverage", projectKey: "explicit-key", covPath: covFile, wantKey: "explicit-key", wantCov: true},
+		{name: "explicit key and existing absolute coverage", projectKey: "explicit-key", covPath: covFile, wantKey: "explicit-key", wantCov: true},
+		{name: "relative coverage path resolved under repoPath", projectKey: "explicit-key", covPath: relCovPath, wantKey: "explicit-key", wantCov: true},
+		{name: "missing relative coverage omits property", projectKey: "explicit-key", covPath: filepath.Join("tools", "ci", "missing.out"), wantKey: "explicit-key", wantCov: false},
 		{name: "missing coverage omits property", projectKey: "explicit-key", covPath: filepath.Join(repoDir, "missing.out"), wantKey: "explicit-key", wantCov: false},
 		{name: "falls back to SONAR_PROJECT_KEY", envKey: "env-sonar-key", envSlug: "slug-key", wantKey: "env-sonar-key", wantCov: false},
 		{name: "falls back to CI_PROJECT_PATH_SLUG", envSlug: "slug-key", wantKey: "slug-key", wantCov: false},

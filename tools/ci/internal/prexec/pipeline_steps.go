@@ -8,6 +8,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"ci-tools/internal/config"
 )
 
 const buildSubcommand = "build"
@@ -155,9 +157,11 @@ func executeBuildahPush(ctx context.Context, opts ImageStepOptions, repoPath, im
 	execFn := resolveExec(opts.Exec)
 	targetRef := image + ":" + ResolveImageTag(opts.CommitTag)
 	buildRef := image + ":build"
+	registryPassword := firstNonEmpty(opts.RegistryPassword, os.Getenv("CI_REGISTRY_PASSWORD"))
+	jobToken := firstNonEmpty(opts.JobToken, os.Getenv(config.JobTokenEnvName))
 	commands := [][]string{
-		{"login", "-u", opts.RegistryUser, "-p", opts.RegistryPassword, opts.Registry},
-		{buildSubcommand, "--build-arg", "CI_JOB_TOKEN=" + opts.JobToken, "-t", buildRef, "-f", "tools/ci/Dockerfile", "tools/ci"},
+		{"login", "-u", opts.RegistryUser, "-p", registryPassword, opts.Registry},
+		{buildSubcommand, "--build-arg", "CI_JOB_TOKEN=" + jobToken, "-t", buildRef, "-f", "tools/ci/Dockerfile", "tools/ci"},
 		{"tag", buildRef, targetRef},
 		{"push", targetRef},
 	}
@@ -193,12 +197,13 @@ func RunSecuritySonarQube(ctx context.Context, opts SonarOptions) error {
 		"-Dsonar.tests=.",
 		"-Dsonar.test.inclusions=**/*_test.go",
 	}
+	repoPath := resolveRepoPath(opts.RepoPath)
 	if covPath := strings.TrimSpace(opts.CoveragePath); covPath != "" {
-		if _, err := os.Stat(covPath); err == nil {
+		if _, err := os.Stat(resolvePathRelativeTo(repoPath, covPath)); err == nil {
 			args = append(args, "-Dsonar.go.coverage.reportPaths="+covPath)
 		}
 	}
-	return resolveExec(opts.Exec)(ctx, resolveRepoPath(opts.RepoPath), nil, resolveWriter(opts.Stdout), resolveWriter(opts.Stderr), "sonar-scanner", args...)
+	return resolveExec(opts.Exec)(ctx, repoPath, nil, resolveWriter(opts.Stdout), resolveWriter(opts.Stderr), "sonar-scanner", args...)
 }
 
 // RunPublishCatalog validates a bare release tag and logs catalog publication.

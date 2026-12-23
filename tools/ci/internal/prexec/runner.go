@@ -52,7 +52,7 @@ func runCommand(ctx context.Context, dir string, extraEnv []string, stdout, stde
 	cmd.Stdout = stdout
 	cmd.Stderr = stderr
 	if err := cmd.Run(); err != nil {
-		return fmt.Errorf("%s %s: %w", name, strings.Join(args, " "), err)
+		return fmt.Errorf("%s: %w", name, err)
 	}
 	return nil
 }

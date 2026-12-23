@@ -175,3 +175,127 @@ func TestRunPackageTerraformModule_Errors(t *testing.T) {
 		})
 	}
 }
+
+type capturedUpload struct {
+	contentLength int64
+	transferEnc   []string
+	body          []byte
+	token         string
+	hits          int
+}
+
+func startUploadCaptureServer(t *testing.T, redirectStatus int) (*httptest.Server, *capturedUpload) {
+	t.Helper()
+	got := &capturedUpload{}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got.hits++
+		if redirectStatus != 0 && r.URL.Path != "/redirected-target" {
+			_, _ = io.Copy(io.Discard, r.Body)
+			http.Redirect(w, r, "/redirected-target", redirectStatus)
+			return
+		}
+		got.contentLength = r.ContentLength
+		got.transferEnc = append([]string(nil), r.TransferEncoding...)
+		got.token = r.Header.Get("JOB-TOKEN")
+		got.body, _ = io.ReadAll(r.Body)
+		w.WriteHeader(http.StatusCreated)
+	}))
+	t.Cleanup(srv.Close)
+	return srv, got
+}
+
+func assertCapturedUploadMatchesFile(t *testing.T, got *capturedUpload, tarPath string, wantHits int) {
+	t.Helper()
+	wantBytes, err := os.ReadFile(tarPath)
+	if err != nil {
+		t.Fatalf("read tarball %q: %v", tarPath, err)
+	}
+	if got.hits != wantHits {
+		t.Errorf("request hits = %d, want %d", got.hits, wantHits)
+	}
+	if got.contentLength != int64(len(wantBytes)) {
+		t.Errorf("Content-Length = %d, want %d (Transfer-Encoding=%v)", got.contentLength, len(wantBytes), got.transferEnc)
+	}
+	if len(got.transferEnc) != 0 {
+		t.Errorf("Transfer-Encoding = %v, want empty", got.transferEnc)
+	}
+	if string(got.body) != string(wantBytes) {
+		t.Errorf("uploaded body len = %d, want %d matching tarball bytes", len(got.body), len(wantBytes))
+	}
+}
+
+func TestRunPackageTerraformModule_UploadContentLengthAndRedirect(t *testing.T) {
+	tests := []struct {
+		name           string
+		redirectStatus int
+		wantHits       int
+	}{
+		{name: "direct upload sets exact Content-Length", redirectStatus: 0, wantHits: 1},
+		{name: "307 redirect replays body with Content-Length", redirectStatus: http.StatusTemporaryRedirect, wantHits: 2},
+		{name: "308 redirect replays body with Content-Length", redirectStatus: http.StatusPermanentRedirect, wantHits: 2},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			modDir := t.TempDir()
+			createTerraformModuleFixture(t, modDir)
+			srv, got := startUploadCaptureServer(t, tc.redirectStatus)
+			tarPath, err := RunPackageTerraformModule(context.Background(), PackageTerraformModuleOptions{
+				CommitTag:    "1.2.3",
+				ModuleDir:    modDir,
+				ModuleName:   "demo",
+				ModuleSystem: "gitlab",
+				OutDir:       t.TempDir(),
+				APIURL:       srv.URL + "/api/v4",
+				ProjectID:    "42",
+				JobToken:     "job-tok",
+				Upload:       true,
+				HTTPClient:   srv.Client(),
+			})
+			if err != nil {
+				t.Fatalf("RunPackageTerraformModule(upload) error = %v", err)
+			}
+			assertCapturedUploadMatchesFile(t, got, tarPath, tc.wantHits)
+		})
+	}
+}
+
+func TestRunPackageTerraformModule_OutDirInsideModuleDir(t *testing.T) {
+	tests := []struct {
+		name     string
+		relOut   string
+		wantSkip string
+	}{
+		{name: "outDir equals moduleDir", relOut: ".", wantSkip: "demo-gitlab-1.2.3.tgz"},
+		{name: "outDir nested inside moduleDir", relOut: "dist", wantSkip: "dist/demo-gitlab-1.2.3.tgz"},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			modDir := t.TempDir()
+			createTerraformModuleFixture(t, modDir)
+			largePath := filepath.Join(modDir, "large.tf")
+			if err := os.WriteFile(largePath, []byte(strings.Repeat("resource \"null_resource\" \"x\" {}\n", 2048)), 0o644); err != nil {
+				t.Fatalf("write large fixture: %v", err)
+			}
+			outDir := filepath.Join(modDir, tc.relOut)
+			tarPath, err := RunPackageTerraformModule(context.Background(), PackageTerraformModuleOptions{
+				CommitTag:    "1.2.3",
+				ModuleDir:    modDir,
+				ModuleName:   "demo",
+				ModuleSystem: "gitlab",
+				OutDir:       outDir,
+			})
+			if err != nil {
+				t.Fatalf("RunPackageTerraformModule() error = %v", err)
+			}
+			entries := readTarGzEntries(t, tarPath)
+			if slices.Contains(entries, tc.wantSkip) {
+				t.Errorf("entries = %v, must not include target archive %q", entries, tc.wantSkip)
+			}
+			if !slices.Contains(entries, "main.tf") || !slices.Contains(entries, "large.tf") {
+				t.Errorf("entries = %v, want main.tf and large.tf", entries)
+			}
+		})
+	}
+}

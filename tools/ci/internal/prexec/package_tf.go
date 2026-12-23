@@ -112,11 +112,18 @@ func writeTerraformArchive(moduleDir, tarPath string) error {
 	if err != nil {
 		return fmt.Errorf("create tarball %q: %w", tarPath, err)
 	}
+	outInfo, err := outFile.Stat()
+	if err != nil {
+		return errors.Join(fmt.Errorf("stat tarball %q: %w", tarPath, err), outFile.Close())
+	}
 	gzWriter := gzip.NewWriter(outFile)
 	tarWriter := tar.NewWriter(gzWriter)
 	walkErr := filepath.WalkDir(moduleDir, func(path string, entry fs.DirEntry, err error) error {
 		if err != nil {
 			return err
+		}
+		if isSameOutputFile(outInfo, entry) {
+			return nil
 		}
 		return addArchiveEntry(tarWriter, moduleDir, path, entry)
 	})
@@ -125,6 +132,17 @@ func writeTerraformArchive(moduleDir, tarPath string) error {
 		return walkErr
 	}
 	return closeErr
+}
+
+func isSameOutputFile(outInfo os.FileInfo, entry fs.DirEntry) bool {
+	if entry.IsDir() {
+		return false
+	}
+	info, err := entry.Info()
+	if err != nil {
+		return false
+	}
+	return os.SameFile(outInfo, info)
 }
 
 func addArchiveEntry(tarWriter *tar.Writer, moduleDir, path string, entry fs.DirEntry) error {
@@ -182,9 +200,17 @@ func uploadTerraformArchive(ctx context.Context, client *http.Client, target upl
 	}
 	defer func() { _ = file.Close() }()
 
+	info, err := file.Stat()
+	if err != nil {
+		return fmt.Errorf("stat tarball %q: %w", tarPath, err)
+	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPut, target.url, file)
 	if err != nil {
 		return fmt.Errorf("create upload request: %w", err)
+	}
+	req.ContentLength = info.Size()
+	req.GetBody = func() (io.ReadCloser, error) {
+		return os.Open(tarPath)
 	}
 	req.Header.Set("JOB-TOKEN", target.token)
 	if client == nil {

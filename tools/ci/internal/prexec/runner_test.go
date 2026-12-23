@@ -3,6 +3,7 @@ package prexec
 import (
 	"bytes"
 	"context"
+	"strings"
 	"testing"
 )
 
@@ -19,9 +20,14 @@ func TestResolveExecDefaultAndRunCommand(t *testing.T) {
 		}
 	})
 
-	t.Run("wraps non-zero exit error with command context", func(t *testing.T) {
+	t.Run("wraps non-zero exit error without exposing raw arguments", func(t *testing.T) {
 		var stdout, stderr bytes.Buffer
-		err := execFn(context.Background(), t.TempDir(), nil, &stdout, &stderr, "sh", "-c", "exit 7")
-		assertErrContains(t, err, "sh -c exit 7")
+		const secretArg = "synthetic-secret-token-value"
+		err := execFn(context.Background(), t.TempDir(), nil, &stdout, &stderr, "sh", "-c", "exit 7", "placeholder", "--token="+secretArg)
+		assertErrContains(t, err, "sh")
+		assertErrContains(t, err, "exit status 7")
+		if strings.Contains(err.Error(), secretArg) {
+			t.Errorf("error = %q, must not leak raw argument %q", err.Error(), secretArg)
+		}
 	})
 }
