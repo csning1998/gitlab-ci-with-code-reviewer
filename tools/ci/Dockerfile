@@ -17,7 +17,8 @@ RUN CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o /out/review ./cmd/revie
     && CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o /out/mr-labeler ./cmd/mr-labeler \
     && CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o /out/auto-tag ./cmd/auto-tag \
     && CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o /out/verify-tag-token ./cmd/verify-tag-token \
-    && CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o /out/fmt-commit-pusher ./cmd/fmt-commit-pusher
+    && CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o /out/fmt-commit-pusher ./cmd/fmt-commit-pusher \
+    && CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o /out/pr-exec ./cmd/pr-exec
 
 FROM alpine:3.24
 # ca-certificates serves TLS validation, Node.js and npm serve commitlint, and Git serves the
@@ -36,4 +37,5 @@ COPY --from=build /out/mr-labeler /usr/local/bin/mr-labeler
 COPY --from=build /out/auto-tag /usr/local/bin/auto-tag
 COPY --from=build /out/verify-tag-token /usr/local/bin/verify-tag-token
 COPY --from=build /out/fmt-commit-pusher /usr/local/bin/fmt-commit-pusher
+COPY --from=build /out/pr-exec /usr/local/bin/pr-exec
 COPY commitlint.config.cjs /etc/commitlint/commitlint.config.cjs

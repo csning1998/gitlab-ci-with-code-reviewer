@@ -127,19 +127,23 @@ stages:
   - review
   - deploy
 
-# Exports fmt-commit-pusher binary from reviewer_image as a build artifact.
-# Tool-specific format jobs lack this binary and retrieve the binary via stage artifact dependencies.
+# Exports fmt-commit-pusher and pr-exec binaries from reviewer_image as build artifacts.
 fmt:prepare-pusher:
   stage: format
   image: '$[[ inputs.reviewer_image ]]'
   interruptible: true
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+    - if: '$CI_COMMIT_TAG'
   script:
-    - cp /usr/local/bin/fmt-commit-pusher .
+    - >-
+      pr-exec prepare-bins --mode=copy --src-dir=/usr/local/bin --out-dir=.
+      --bins=fmt-commit-pusher,pr-exec
   artifacts:
     paths:
       - fmt-commit-pusher
+      - pr-exec
     expire_in: 1 hour
 
 # Enforces maximum merge request description character limits prior to LLM review invocation.
@@ -181,21 +185,27 @@ lint:commit:
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $[[ inputs.enable_commitlint ]]'
   script:
-    - |
-      commitlint --config /etc/commitlint/commitlint.config.cjs \
-      --from "$CI_MERGE_REQUEST_DIFF_BASE_SHA" --to "$CI_COMMIT_SHA"
+    - >-
+      pr-exec lint-commit
+      --base-sha "$CI_MERGE_REQUEST_DIFF_BASE_SHA"
+      --head-sha "$CI_COMMIT_SHA"
 
 security:gitleaks:
   stage: security
   image:
     name: '$[[ inputs.gitleaks_image ]]'
     entrypoint: ['']
-  needs: []
+  needs:
+    - job: fmt:prepare-pusher
+      artifacts: true
   interruptible: true
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
   script:
-    - gitleaks detect --log-opts="$CI_MERGE_REQUEST_DIFF_BASE_SHA..$CI_COMMIT_SHA" --redact -v
+    - >-
+      ./pr-exec security-gitleaks
+      --base-sha "$CI_MERGE_REQUEST_DIFF_BASE_SHA"
+      --head-sha "$CI_COMMIT_SHA"
 
 security:sonarqube:
   stage: security
@@ -203,6 +213,8 @@ security:sonarqube:
     name: '$[[ inputs.sonar_scanner_image ]]'
     entrypoint: ['']
   needs:
+    - job: fmt:prepare-pusher
+      artifacts: true
     - job: test:go
       optional: true
   interruptible: true
@@ -213,19 +225,7 @@ security:sonarqube:
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $[[ inputs.enable_sonarqube ]]'
   script:
-    - |
-      GO_COVERAGE_ARG=""
-      if [ -n "$[[ inputs.sonar_go_coverage_path ]]" ] && [ -f "$[[ inputs.sonar_go_coverage_path ]]" ]; then
-        GO_COVERAGE_ARG="-Dsonar.go.coverage.reportPaths=$[[ inputs.sonar_go_coverage_path ]]"
-      fi
-      sonar-scanner \
-        -Dsonar.host.url="$SONAR_HOST_URL" \
-        -Dsonar.token="$SONAR_TOKEN" \
-        -Dsonar.projectKey="${SONAR_PROJECT_KEY:-$CI_PROJECT_PATH_SLUG}" \
-        -Dsonar.qualitygate.wait=true \
-        -Dsonar.tests=. \
-        -Dsonar.test.inclusions="**/*_test.go" \
-        $GO_COVERAGE_ARG
+    - ./pr-exec security-sonarqube --coverage-path "$[[ inputs.sonar_go_coverage_path ]]"
 
 lint:markdown:
   stage: lint
@@ -235,21 +235,21 @@ lint:markdown:
   allow_failure: true
   needs:
     - job: fmt:prepare-pusher
-      optional: true
+      artifacts: true
   interruptible: true
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
       changes:
         - '**/*.md'
   script:
-    - mdl .
+    - ./pr-exec lint-markdown
 
 lint:yaml:
   stage: lint
   image: '$[[ inputs.yamllint_image ]]'
   needs:
     - job: fmt:prepare-pusher
-      optional: true
+      artifacts: true
   interruptible: true
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
@@ -257,7 +257,7 @@ lint:yaml:
         - '**/*.yml'
         - '**/*.yaml'
   script:
-    - yamllint .
+    - ./pr-exec lint-yaml
 
 # Omits explicit job dependencies (`needs`) to preserve compatibility across optional language component inclusions.
 review:code:

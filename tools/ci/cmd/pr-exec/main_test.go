@@ -1,0 +1,198 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"ci-tools/internal/config"
+)
+
+var allSubcommands = []string{
+	"prepare-bins",
+	"build-reviewer-image",
+	"security-trivy-image",
+	"security-sonarqube",
+	"publish-catalog",
+	"lint-commit",
+	"lint-markdown",
+	"lint-yaml",
+	"security-gitleaks",
+	"fmt-go",
+	"build-go",
+	"lint-go",
+	"test-go",
+	"fmt-terraform",
+	"security-checkov-terraform",
+	"fmt-packer",
+	"lint-ansible",
+	"security-checkov-ansible",
+	"package-tf-module",
+}
+
+func writeTestFile(t *testing.T, path string, mode os.FileMode) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatalf("mkdir %s: %v", path, err)
+	}
+	if err := os.WriteFile(path, []byte("fixture\n"), mode); err != nil {
+		t.Fatalf("write %s: %v", path, err)
+	}
+}
+
+func TestRunSubcommand_DispatchAndErrors(t *testing.T) {
+	t.Run("missing subcommand returns error", func(t *testing.T) {
+		var stdout, stderr bytes.Buffer
+		if code := runSubcommand(context.Background(), nil, &stdout, &stderr); code != 1 {
+			t.Errorf("exit code = %d, want 1", code)
+		}
+		if !strings.Contains(stderr.String(), "subcommand required") {
+			t.Errorf("stderr = %q, want substring %q", stderr.String(), "subcommand required")
+		}
+	})
+
+	t.Run("unknown subcommand returns error", func(t *testing.T) {
+		var stdout, stderr bytes.Buffer
+		if code := runSubcommand(context.Background(), []string{"does-not-exist"}, &stdout, &stderr); code != 1 {
+			t.Errorf("exit code = %d, want 1", code)
+		}
+		if !strings.Contains(stderr.String(), "unknown subcommand") {
+			t.Errorf("stderr = %q, want substring %q", stderr.String(), "unknown subcommand")
+		}
+	})
+
+	for _, sub := range allSubcommands {
+		t.Run("recognizes "+sub, func(t *testing.T) {
+			var stdout, stderr bytes.Buffer
+			if code := runSubcommand(context.Background(), []string{sub, "--unknown-flag"}, &stdout, &stderr); code != 1 {
+				t.Errorf("exit code = %d, want 1", code)
+			}
+			if !strings.Contains(stderr.String(), "flag provided but not defined") {
+				t.Errorf("%s stderr = %q, want flag parse error", sub, stderr.String())
+			}
+		})
+	}
+}
+
+func TestRunSubcommand_EndToEnd(t *testing.T) {
+	srcDir, outDir, repoDir := t.TempDir(), t.TempDir(), t.TempDir()
+	writeTestFile(t, filepath.Join(srcDir, "pr-exec"), 0o755)
+	writeTestFile(t, filepath.Join(repoDir, "tools", "ci", "Dockerfile"), 0o644)
+	writeTestFile(t, filepath.Join(repoDir, "main.tf"), 0o644)
+
+	tests := []struct {
+		name     string
+		args     []string
+		wantCode int
+		wantOut  string
+		wantErr  string
+	}{
+		{
+			name:     "prepare-bins copy",
+			args:     []string{"prepare-bins", "--mode=copy", "--src-dir=" + srcDir, "--out-dir=" + outDir, "--bins=pr-exec"},
+			wantCode: 0,
+		},
+		{
+			name:     "build-reviewer-image local",
+			args:     []string{"build-reviewer-image", "--repo=" + repoDir, "--registry-image="},
+			wantCode: 0,
+			wantOut:  "Dockerfile",
+		},
+		{
+			name:     "security-trivy-image missing image",
+			args:     []string{"security-trivy-image", "--registry-image="},
+			wantCode: 1,
+			wantErr:  "registry-image is required",
+		},
+		{
+			name:     "publish-catalog bare tag",
+			args:     []string{"publish-catalog", "--commit-tag=1.8.9"},
+			wantCode: 0,
+			wantOut:  "1.8.9",
+		},
+		{
+			name:     "lint-commit missing base-sha",
+			args:     []string{"lint-commit", "--repo=" + repoDir},
+			wantCode: 1,
+			wantErr:  "base-sha is required",
+		},
+		{
+			name:     "security-gitleaks missing head-sha",
+			args:     []string{"security-gitleaks", "--repo=" + repoDir, "--base-sha=aaa111"},
+			wantCode: 1,
+			wantErr:  "head-sha is required",
+		},
+		{
+			name:     "package-tf-module archive only",
+			args:     []string{"package-tf-module", "--commit-tag=1.2.3", "--tag-prefix=", "--module-dir=" + repoDir, "--module-name=demo", "--module-system=gitlab", "--out-dir=" + outDir},
+			wantCode: 0,
+			wantOut:  "demo-gitlab-1.2.3.tgz",
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("CI_MERGE_REQUEST_DIFF_BASE_SHA", "")
+			t.Setenv("CI_COMMIT_SHA", "")
+			t.Setenv("CI_REGISTRY_IMAGE", "")
+			t.Setenv("CI_COMMIT_TAG", "")
+			var stdout, stderr bytes.Buffer
+			got := runSubcommand(context.Background(), tc.args, &stdout, &stderr)
+			if got != tc.wantCode {
+				t.Fatalf("exit code = %d, want %d (stdout=%q stderr=%q)", got, tc.wantCode, stdout.String(), stderr.String())
+			}
+			if tc.wantOut != "" && !strings.Contains(stdout.String(), tc.wantOut) {
+				t.Errorf("stdout = %q, want substring %q", stdout.String(), tc.wantOut)
+			}
+			if tc.wantErr != "" && !strings.Contains(stderr.String(), tc.wantErr) {
+				t.Errorf("stderr = %q, want substring %q", stderr.String(), tc.wantErr)
+			}
+		})
+	}
+}
+
+func assertUsageOmitsSecrets(t *testing.T, out string, secrets, flags []string) {
+	t.Helper()
+	for _, secret := range secrets {
+		if strings.Contains(out, secret) {
+			t.Errorf("stderr = %q, must not leak env secret %q", out, secret)
+		}
+	}
+	for _, flagName := range flags {
+		if !strings.Contains(out, flagName) {
+			t.Errorf("stderr = %q, want usage flag %q", out, flagName)
+		}
+	}
+}
+
+func TestRunImageStep_UsageOmitsEnvSecrets(t *testing.T) {
+	const (
+		regSecret = "synthetic-registry-password"
+		jobSecret = "synthetic-job-token"
+	)
+
+	tests := []struct {
+		name string
+		args []string
+	}{
+		{name: "build-reviewer-image unknown flag", args: []string{"build-reviewer-image", "--unknown-flag"}},
+		{name: "build-reviewer-image help flag", args: []string{"build-reviewer-image", "-h"}},
+		{name: "security-trivy-image unknown flag", args: []string{"security-trivy-image", "--unknown-flag"}},
+		{name: "security-trivy-image help flag", args: []string{"security-trivy-image", "-h"}},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("CI_REGISTRY_PASSWORD", regSecret)
+			t.Setenv(config.JobTokenEnvName, jobSecret)
+			var stdout, stderr bytes.Buffer
+			if code := runSubcommand(context.Background(), tc.args, &stdout, &stderr); code != 1 {
+				t.Errorf("exit code = %d, want 1", code)
+			}
+			assertUsageOmitsSecrets(t, stderr.String(), []string{regSecret, jobSecret}, []string{"-registry-password", "-job-token"})
+		})
+	}
+}

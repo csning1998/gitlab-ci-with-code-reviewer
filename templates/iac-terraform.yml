@@ -32,10 +32,9 @@ fmt:terraform:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
       changes: $[[ inputs.terraform_globs ]]
   script:
-    - terraform fmt -recursive
-    - |
-      ./fmt-commit-pusher --message "style: terraform fmt" \
-        --remote-url "https://${CI_SERVER_HOST}/${CI_PROJECT_PATH}.git"
+    - >-
+      ./pr-exec fmt-terraform
+      --remote-url "https://${CI_SERVER_HOST}/${CI_PROJECT_PATH}.git"
 
 security:checkov-terraform:
   stage: security
@@ -43,6 +42,8 @@ security:checkov-terraform:
     name: '$[[ inputs.checkov_image ]]'
     entrypoint: ['']
   needs:
+    - job: fmt:prepare-pusher
+      artifacts: true
     - job: fmt:terraform
       optional: true
   interruptible: true
@@ -51,5 +52,7 @@ security:checkov-terraform:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
       changes: $[[ inputs.terraform_globs ]]
   script:
-    - checkov --directory $[[ inputs.checkov_dir ]] --framework terraform --compact --quiet
-      --skip-check $[[ inputs.checkov_skip ]]
+    - >-
+      ./pr-exec security-checkov-terraform
+      --dir "$[[ inputs.checkov_dir ]]"
+      --checkov-skip "$[[ inputs.checkov_skip ]]"
