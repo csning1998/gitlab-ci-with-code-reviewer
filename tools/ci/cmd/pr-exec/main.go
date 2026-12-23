@@ -9,7 +9,6 @@ import (
 	"os"
 	"strings"
 
-	"ci-tools/internal/config"
 	"ci-tools/internal/prexec"
 )
 
@@ -76,10 +75,10 @@ func runImageStep(ctx context.Context, sub string, args []string, stdout, stderr
 	repoPath := fs.String(flagRepo, ".", flagRepoDesc)
 	registry := fs.String("registry", os.Getenv("CI_REGISTRY"), "container registry host")
 	registryUser := fs.String("registry-user", os.Getenv("CI_REGISTRY_USER"), "container registry username")
-	registryPassword := fs.String("registry-password", os.Getenv("CI_REGISTRY_PASSWORD"), "container registry password")
+	registryPassword := fs.String("registry-password", "", "container registry password")
 	registryImage := fs.String("registry-image", os.Getenv("CI_REGISTRY_IMAGE"), "container image repository path")
 	commitTag := fs.String(flagCommitTag, os.Getenv(envCommitTag), "bare release tag")
-	jobToken := fs.String("job-token", os.Getenv(config.JobTokenEnvName), "CI job token passed as build arg")
+	jobToken := fs.String("job-token", "", "CI job token passed as build arg")
 	if err := fs.Parse(args); err != nil {
 		return 1
 	}

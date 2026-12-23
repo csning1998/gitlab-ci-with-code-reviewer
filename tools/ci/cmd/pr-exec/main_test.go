@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"ci-tools/internal/config"
 )
 
 var allSubcommands = []string{
@@ -147,6 +149,45 @@ func TestRunSubcommand_EndToEnd(t *testing.T) {
 			}
 			if tc.wantErr != "" && !strings.Contains(stderr.String(), tc.wantErr) {
 				t.Errorf("stderr = %q, want substring %q", stderr.String(), tc.wantErr)
+			}
+		})
+	}
+}
+
+func TestRunImageStep_UsageOmitsEnvSecrets(t *testing.T) {
+	const (
+		regSecret = "synthetic-registry-password"
+		jobSecret = "synthetic-job-token"
+	)
+
+	tests := []struct {
+		name string
+		args []string
+	}{
+		{name: "build-reviewer-image unknown flag", args: []string{"build-reviewer-image", "--unknown-flag"}},
+		{name: "build-reviewer-image help flag", args: []string{"build-reviewer-image", "-h"}},
+		{name: "security-trivy-image unknown flag", args: []string{"security-trivy-image", "--unknown-flag"}},
+		{name: "security-trivy-image help flag", args: []string{"security-trivy-image", "-h"}},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("CI_REGISTRY_PASSWORD", regSecret)
+			t.Setenv(config.JobTokenEnvName, jobSecret)
+			var stdout, stderr bytes.Buffer
+			if code := runSubcommand(context.Background(), tc.args, &stdout, &stderr); code != 1 {
+				t.Errorf("exit code = %d, want 1", code)
+			}
+			out := stderr.String()
+			for _, secret := range []string{regSecret, jobSecret} {
+				if strings.Contains(out, secret) {
+					t.Errorf("stderr = %q, must not leak env secret %q", out, secret)
+				}
+			}
+			for _, flagName := range []string{"-registry-password", "-job-token"} {
+				if !strings.Contains(out, flagName) {
+					t.Errorf("stderr = %q, want usage flag %q", out, flagName)
+				}
 			}
 		})
 	}
