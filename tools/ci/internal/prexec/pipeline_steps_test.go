@@ -3,6 +3,7 @@ package prexec
 import (
 	"bytes"
 	"context"
+	"errors"
 	"io"
 	"os"
 	"path/filepath"
@@ -346,4 +347,37 @@ func TestRunPublishCatalog(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestPipelineStepsErrors(t *testing.T) {
+	t.Run("copy mode reports missing source binary", func(t *testing.T) {
+		err := RunPrepareBins(context.Background(), PrepareBinsOptions{
+			Mode:     "copy",
+			SrcDir:   t.TempDir(),
+			OutDir:   t.TempDir(),
+			Binaries: []string{"missing-bin"},
+		})
+		assertErrContains(t, err, "missing-bin")
+	})
+
+	t.Run("build mode and buildah push propagate exec error", func(t *testing.T) {
+		fail := func(_ context.Context, _ string, _ []string, _, _ io.Writer, _ string, _ ...string) error {
+			return errors.New("exec boom")
+		}
+		errBuild := RunPrepareBins(context.Background(), PrepareBinsOptions{
+			Mode:        "build",
+			GoModuleDir: t.TempDir(),
+			OutDir:      t.TempDir(),
+			Binaries:    []string{"pr-exec"},
+			Exec:        fail,
+		})
+		assertErrContains(t, errBuild, "exec boom")
+
+		errImage := RunBuildReviewerImage(context.Background(), ImageStepOptions{
+			RepoPath:      t.TempDir(),
+			RegistryImage: "registry.gitlab.com/lab/reviewer",
+			Exec:          fail,
+		})
+		assertErrContains(t, errImage, "exec boom")
+	})
 }

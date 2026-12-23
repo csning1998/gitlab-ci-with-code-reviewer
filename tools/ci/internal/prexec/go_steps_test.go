@@ -3,9 +3,12 @@ package prexec
 import (
 	"context"
 	"errors"
+	"io"
 	"path/filepath"
 	"reflect"
 	"testing"
+
+	"github.com/go-git/go-git/v5"
 
 	"ci-tools/internal/config"
 	"ci-tools/internal/fmtpush"
@@ -227,4 +230,67 @@ func assertCallSequence(t *testing.T, got, want []recordedCall) {
 			t.Errorf("call[%d] = %+v, want %+v", i, got[i], want[i])
 		}
 	}
+}
+
+func failingExec(msg string) ExecFunc {
+	return func(_ context.Context, _ string, _ []string, _, _ io.Writer, _ string, _ ...string) error {
+		return errors.New(msg)
+	}
+}
+
+func TestGoStepsHelpersAndErrors(t *testing.T) {
+	t.Run("resolveRemoteURL resolves env fallback and empty case", func(t *testing.T) {
+		t.Setenv("CI_SERVER_HOST", "gitlab.example")
+		t.Setenv("CI_PROJECT_PATH", "group/proj")
+		if got := resolveRemoteURL(""); got != "https://gitlab.example/group/proj.git" {
+			t.Errorf("resolveRemoteURL(\"\") = %q, want env URL", got)
+		}
+		t.Setenv("CI_PROJECT_PATH", "")
+		if got := resolveRemoteURL(""); got != "" {
+			t.Errorf("resolveRemoteURL(\"\") = %q, want empty", got)
+		}
+	})
+
+	t.Run("resolveGoPrivateEnv respects preset GOPRIVATE and empty inputs", func(t *testing.T) {
+		t.Setenv("GOPRIVATE", "custom/*")
+		if got := resolveGoPrivateEnv("gitlab.example"); got != nil {
+			t.Errorf("resolveGoPrivateEnv() = %v, want nil when preset", got)
+		}
+		t.Setenv("GOPRIVATE", "")
+		t.Setenv("CI_PROJECT_ROOT_NAMESPACE", "")
+		if got := resolveGoPrivateEnv("gitlab.example"); got != nil {
+			t.Errorf("resolveGoPrivateEnv() = %v, want nil without namespace", got)
+		}
+	})
+
+	t.Run("resolveLookPath returns default exec.LookPath when nil", func(t *testing.T) {
+		if _, err := resolveLookPath(nil)("sh"); err != nil {
+			t.Errorf("resolveLookPath(nil)(\"sh\") error = %v", err)
+		}
+	})
+
+	t.Run("pushFormattingIfConfigured skips clean git repo and propagates push error", func(t *testing.T) {
+		repoDir := t.TempDir()
+		if _, err := git.PlainInit(repoDir, false); err != nil {
+			t.Fatalf("git init: %v", err)
+		}
+		t.Setenv(config.JobTokenEnvName, "job-tok")
+		if err := pushFormattingIfConfigured(repoDir, "style: gofmt", "feat/x", "https://gitlab.example/g/p.git", io.Discard, nil); err != nil {
+			t.Errorf("clean repo push error = %v", err)
+		}
+		errPush := func(_, _, _, _, _, _ string) error { return errors.New("push failed") }
+		assertErrContains(t, pushFormattingIfConfigured(repoDir, "style: gofmt", "feat/x", "https://gitlab.example/g/p.git", io.Discard, errPush), "push failed")
+	})
+
+	t.Run("propagates exec errors across Go subcommands", func(t *testing.T) {
+		t.Setenv(config.JobTokenEnvName, "job-tok")
+		t.Setenv("CI_SERVER_HOST", "gitlab.example")
+		opts := GoStepOptions{RepoPath: t.TempDir(), Exec: failingExec("boom"), LookPath: stubLookPath("git", "gotestsum")}
+		assertErrContains(t, RunFmtGo(context.Background(), opts), "boom")
+		assertErrContains(t, RunBuildGo(context.Background(), opts), "boom")
+		assertErrContains(t, RunLintGo(context.Background(), opts), "boom")
+		assertErrContains(t, RunTestGo(context.Background(), opts), "boom")
+		opts.LookPath = stubLookPath("gotestsum")
+		assertErrContains(t, RunTestGo(context.Background(), opts), "boom")
+	})
 }

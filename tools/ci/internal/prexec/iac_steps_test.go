@@ -199,3 +199,24 @@ func assertAnsibleLintCall(t *testing.T, calls []recordedCall, wantDir string, w
 	}
 	assertCall(t, got, "ansible-lint", wantArgs)
 }
+
+func TestIaCStepsErrorsAndPathHelpers(t *testing.T) {
+	t.Run("propagates fmt errors", func(t *testing.T) {
+		opts := IaCStepOptions{RepoPath: t.TempDir(), Exec: failingExec("fmt boom")}
+		assertErrContains(t, RunFmtTerraform(context.Background(), opts), "fmt boom")
+		assertErrContains(t, RunFmtPacker(context.Background(), opts), "fmt boom")
+	})
+
+	t.Run("returns nil when no ansible config exists", func(t *testing.T) {
+		t.Setenv("ANSIBLE_CONFIG", "")
+		if got := resolveAnsibleConfigEnv(t.TempDir(), "ansible", "missing.cfg"); got != nil {
+			t.Errorf("resolveAnsibleConfigEnv() = %v, want nil", got)
+		}
+	})
+
+	t.Run("preserves absolute lint config path", func(t *testing.T) {
+		if got := resolvePathRelativeTo("/repo", "/abs/.ansible-lint"); got != "/abs/.ansible-lint" {
+			t.Errorf("resolvePathRelativeTo() = %q, want %q", got, "/abs/.ansible-lint")
+		}
+	})
+}
