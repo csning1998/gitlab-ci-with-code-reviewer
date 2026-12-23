@@ -51,3 +51,21 @@ verify:rust-clippy-floor:
       fi
       echo "$log"
       echo "$log" | grep -F 'clone_on_copy'
+
+verify:rust-pr-exec:
+  stage: build
+  image: "rust:1.97-slim"
+  needs:
+    - job: fmt:prepare-pusher
+      artifacts: true
+  interruptible: true
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+      changes:
+        - templates/lang-rust.yml
+        - fixtures/rust-canary/**/*
+        - .gitlab/ci/verify-rust.yml
+  script:
+    - ./pr-exec lint-rust --dir fixtures/rust-canary --clippy-args "-- -D warnings"
+    - ./pr-exec build-rust --dir fixtures/rust-canary
+    - ./pr-exec test-rust --dir fixtures/rust-canary
