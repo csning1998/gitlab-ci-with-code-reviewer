@@ -14,6 +14,7 @@ const (
 	ccppCpplintCmd     = "cpplint"
 	ccppAptGetCmd      = "apt-get"
 	ccppPip3Cmd        = "pip3"
+	ccppInstallCmd     = "install"
 	ccppDefaultStyle   = "file"
 	ccppDefaultTarget  = "all"
 	ccppFmtCommitMsg   = "style: clang-format"
@@ -62,14 +63,14 @@ func newCCppRunner(opts CCppStepOptions) ccppRunner {
 // RunFmtCCpp installs clang-format when needed, formats C/C++ sources, and pushes changes.
 func RunFmtCCpp(ctx context.Context, opts CCppStepOptions) error {
 	r := newCCppRunner(opts)
-	if err := r.ensureAptPackage(ctx, ccppClangFormatCmd, ccppClangFormatCmd); err != nil {
-		return err
-	}
 	files, err := collectCCppFiles(r.repoPath)
 	if err != nil {
 		return err
 	}
 	if len(files) > 0 {
+		if err := r.ensureAptPackage(ctx, ccppClangFormatCmd, ccppClangFormatCmd); err != nil {
+			return err
+		}
 		style := firstNonEmpty(opts.ClangFormatStyle, ccppDefaultStyle)
 		args := append([]string{"--style=" + style, "-i"}, files...)
 		if err := r.execFn(ctx, r.repoPath, nil, r.stdout, r.stderr, ccppClangFormatCmd, args...); err != nil {
@@ -82,15 +83,15 @@ func RunFmtCCpp(ctx context.Context, opts CCppStepOptions) error {
 // RunLintCCpp installs cpplint when needed and lints C/C++ sources under RepoPath.
 func RunLintCCpp(ctx context.Context, opts CCppStepOptions) error {
 	r := newCCppRunner(opts)
-	if err := r.ensureCpplint(ctx); err != nil {
-		return err
-	}
 	files, err := collectCCppFiles(r.repoPath)
 	if err != nil {
 		return err
 	}
 	if len(files) == 0 {
 		return nil
+	}
+	if err := r.ensureCpplint(ctx); err != nil {
+		return err
 	}
 	return r.execFn(ctx, r.repoPath, nil, r.stdout, r.stderr, ccppCpplintCmd, files...)
 }
@@ -113,7 +114,7 @@ func (r ccppRunner) ensureAptPackage(ctx context.Context, tool, pkg string) erro
 	if err := r.execFn(ctx, r.repoPath, nil, r.stdout, r.stderr, ccppAptGetCmd, "update"); err != nil {
 		return err
 	}
-	return r.execFn(ctx, r.repoPath, nil, r.stdout, r.stderr, ccppAptGetCmd, "install", "-y", "--no-install-recommends", pkg)
+	return r.execFn(ctx, r.repoPath, nil, r.stdout, r.stderr, ccppAptGetCmd, ccppInstallCmd, "-y", "--no-install-recommends", pkg)
 }
 
 func (r ccppRunner) ensureCpplint(ctx context.Context) error {
@@ -123,10 +124,10 @@ func (r ccppRunner) ensureCpplint(ctx context.Context) error {
 	if err := r.ensureAptPackage(ctx, ccppCpplintCmd, "python3-pip"); err != nil {
 		return err
 	}
-	if err := r.execFn(ctx, r.repoPath, nil, r.stdout, r.stderr, ccppPip3Cmd, "install", "--no-cache-dir", ccppCpplintCmd); err == nil {
+	if err := r.execFn(ctx, r.repoPath, nil, r.stdout, r.stderr, ccppPip3Cmd, ccppInstallCmd, "--no-cache-dir", ccppCpplintCmd); err == nil {
 		return nil
 	}
-	return r.execFn(ctx, r.repoPath, nil, r.stdout, r.stderr, ccppPip3Cmd, "install", "--no-cache-dir", "--break-system-packages", ccppCpplintCmd)
+	return r.execFn(ctx, r.repoPath, nil, r.stdout, r.stderr, ccppPip3Cmd, ccppInstallCmd, "--no-cache-dir", "--break-system-packages", ccppCpplintCmd)
 }
 
 func collectCCppFiles(repoPath string) ([]string, error) {
