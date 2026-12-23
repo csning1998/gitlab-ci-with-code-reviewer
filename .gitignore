@@ -25,6 +25,7 @@ selinux/*.pp
 ## BLOB
 /fmt-commit-pusher
 /claude-review
+/pr-exec
 
 ## Go
 coverage.out
