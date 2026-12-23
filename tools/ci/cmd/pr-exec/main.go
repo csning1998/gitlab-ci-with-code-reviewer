@@ -13,10 +13,14 @@ import (
 )
 
 const (
-	flagRepo      = "repo"
-	flagRepoDesc  = "path to git repository"
-	flagCommitTag = "commit-tag"
-	envCommitTag  = "CI_COMMIT_TAG"
+	flagRepo             = "repo"
+	flagRepoDesc         = "path to git repository"
+	flagCommitTag        = "commit-tag"
+	envCommitTag         = "CI_COMMIT_TAG"
+	flagSourceBranch     = "source-branch"
+	flagSourceBranchDesc = "MR source branch for fmt push"
+	flagRemoteURL        = "remote-url"
+	flagRemoteURLDesc    = "git remote URL for fmt push"
 )
 
 func runSubcommand(ctx context.Context, args []string, stdout, stderr io.Writer) int {
@@ -42,6 +46,8 @@ func runSubcommand(ctx context.Context, args []string, stdout, stderr io.Writer)
 		return runIaCStep(ctx, sub, rest, stdout, stderr)
 	case "package-tf-module":
 		return runPackageTerraformModule(ctx, rest, stdout, stderr)
+	case "fmt-c-cpp", "lint-c-cpp", "build-c-cpp":
+		return runCCppStep(ctx, sub, rest, stdout, stderr)
 	default:
 		_, _ = fmt.Fprintf(stderr, "Error: unknown subcommand %q\n", sub)
 		return 1
@@ -162,8 +168,8 @@ func runGoStep(ctx context.Context, sub string, args []string, stdout, stderr io
 	goDir := fs.String("go-dir", "tools/ci", "Go module directory relative to repo")
 	fmtPath := fs.String("fmt-path", "./tools", "path passed to gofmt -w")
 	golangciConfig := fs.String("golangci-config", "../../.gitlab/golangci.yml", "golangci-lint config path relative to go-dir")
-	sourceBranch := fs.String("source-branch", "", "MR source branch for fmt push")
-	remoteURL := fs.String("remote-url", "", "git remote URL for fmt push")
+	sourceBranch := fs.String(flagSourceBranch, "", flagSourceBranchDesc)
+	remoteURL := fs.String(flagRemoteURL, "", flagRemoteURLDesc)
 	if err := fs.Parse(args); err != nil {
 		return 1
 	}
@@ -193,8 +199,8 @@ func runIaCStep(ctx context.Context, sub string, args []string, stdout, stderr i
 	configPath := fs.String("config-path", "", "fallback ansible.cfg path relative to repo")
 	lintConfigPath := fs.String("lint-config-path", "", "optional ansible-lint config path")
 	checkovSkip := fs.String("checkov-skip", "", "comma-separated Checkov skip IDs")
-	sourceBranch := fs.String("source-branch", "", "MR source branch for fmt push")
-	remoteURL := fs.String("remote-url", "", "git remote URL for fmt push")
+	sourceBranch := fs.String(flagSourceBranch, "", flagSourceBranchDesc)
+	remoteURL := fs.String(flagRemoteURL, "", flagRemoteURLDesc)
 	if err := fs.Parse(args); err != nil {
 		return 1
 	}
@@ -253,6 +259,35 @@ func runPackageTerraformModule(ctx context.Context, args []string, stdout, stder
 	}
 	_, _ = fmt.Fprintf(stdout, "Packaged %s\n", tarPath)
 	return 0
+}
+
+func runCCppStep(ctx context.Context, sub string, args []string, stdout, stderr io.Writer) int {
+	fs := newFlagSet(sub, stderr)
+	repoPath := fs.String(flagRepo, ".", flagRepoDesc)
+	dir := fs.String("dir", ".", "directory containing Makefile relative to repo")
+	target := fs.String("target", "all", "make target executed by build-c-cpp")
+	style := fs.String("clang-format-style", "file", "value passed to clang-format --style")
+	sourceBranch := fs.String(flagSourceBranch, "", flagSourceBranchDesc)
+	remoteURL := fs.String(flagRemoteURL, "", flagRemoteURLDesc)
+	if err := fs.Parse(args); err != nil {
+		return 1
+	}
+	opts := prexec.CCppStepOptions{
+		RepoPath:         *repoPath,
+		Dir:              *dir,
+		BuildTarget:      *target,
+		ClangFormatStyle: *style,
+		SourceBranch:     *sourceBranch,
+		RemoteURL:        *remoteURL,
+		Stdout:           stdout,
+		Stderr:           stderr,
+	}
+	runners := map[string]func(context.Context, prexec.CCppStepOptions) error{
+		"fmt-c-cpp":   prexec.RunFmtCCpp,
+		"lint-c-cpp":  prexec.RunLintCCpp,
+		"build-c-cpp": prexec.RunBuildCCpp,
+	}
+	return reportResult(runners[sub](ctx, opts), stderr)
 }
 
 func newFlagSet(name string, stderr io.Writer) *flag.FlagSet {

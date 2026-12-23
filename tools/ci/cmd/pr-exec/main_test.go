@@ -31,6 +31,9 @@ var allSubcommands = []string{
 	"lint-ansible",
 	"security-checkov-ansible",
 	"package-tf-module",
+	"fmt-c-cpp",
+	"lint-c-cpp",
+	"build-c-cpp",
 }
 
 func writeTestFile(t *testing.T, path string, mode os.FileMode) {
@@ -193,6 +196,34 @@ func TestRunImageStep_UsageOmitsEnvSecrets(t *testing.T) {
 				t.Errorf("exit code = %d, want 1", code)
 			}
 			assertUsageOmitsSecrets(t, stderr.String(), []string{regSecret, jobSecret}, []string{"-registry-password", "-job-token"})
+		})
+	}
+}
+
+func TestRunCCppStep_Contract(t *testing.T) {
+	emptyDir := t.TempDir()
+	tests := []struct {
+		name     string
+		args     []string
+		wantCode int
+		wantErr  string
+	}{
+		{name: "fmt-c-cpp runs cleanly on empty dir", args: []string{"fmt-c-cpp", "--repo=" + emptyDir, "--clang-format-style=file"}, wantCode: 0},
+		{name: "lint-c-cpp runs cleanly on empty dir", args: []string{"lint-c-cpp", "--repo=" + emptyDir}, wantCode: 0},
+		{name: "build-c-cpp fails without Makefile", args: []string{"build-c-cpp", "--repo=" + emptyDir, "--dir=.", "--target=all"}, wantCode: 1, wantErr: "make:"},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv(config.JobTokenEnvName, "")
+			var stdout, stderr bytes.Buffer
+			got := runSubcommand(context.Background(), tc.args, &stdout, &stderr)
+			if got != tc.wantCode {
+				t.Fatalf("exit code = %d, want %d (stderr=%q)", got, tc.wantCode, stderr.String())
+			}
+			if tc.wantErr != "" && !strings.Contains(stderr.String(), tc.wantErr) {
+				t.Errorf("stderr = %q, want substring %q", stderr.String(), tc.wantErr)
+			}
 		})
 	}
 }
