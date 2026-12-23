@@ -1,0 +1,281 @@
+// Command pr-exec consolidates GitLab CI pipeline tool invocations into a single static Go binary.
+package main
+
+import (
+	"context"
+	"flag"
+	"fmt"
+	"io"
+	"os"
+	"strings"
+
+	"ci-tools/internal/config"
+	"ci-tools/internal/prexec"
+)
+
+func runSubcommand(ctx context.Context, args []string, stdout, stderr io.Writer) int {
+	if len(args) == 0 {
+		_, _ = fmt.Fprintln(stderr, "Error: subcommand required")
+		return 1
+	}
+	sub, rest := args[0], args[1:]
+	switch sub {
+	case "prepare-bins":
+		return runPrepareBins(ctx, rest, stdout, stderr)
+	case "build-reviewer-image", "security-trivy-image":
+		return runImageStep(ctx, sub, rest, stdout, stderr)
+	case "security-sonarqube":
+		return runSonarStep(ctx, rest, stdout, stderr)
+	case "publish-catalog":
+		return runPublishCatalog(rest, stdout, stderr)
+	case "lint-commit", "lint-markdown", "lint-yaml", "security-gitleaks":
+		return runCoreStep(ctx, sub, rest, stdout, stderr)
+	case "fmt-go", "build-go", "lint-go", "test-go":
+		return runGoStep(ctx, sub, rest, stdout, stderr)
+	case "fmt-terraform", "security-checkov-terraform", "fmt-packer", "lint-ansible", "security-checkov-ansible":
+		return runIaCStep(ctx, sub, rest, stdout, stderr)
+	case "package-tf-module":
+		return runPackageTerraformModule(ctx, rest, stdout, stderr)
+	default:
+		_, _ = fmt.Fprintf(stderr, "Error: unknown subcommand %q\n", sub)
+		return 1
+	}
+}
+
+func runPrepareBins(ctx context.Context, args []string, stdout, stderr io.Writer) int {
+	fs := newFlagSet("prepare-bins", stderr)
+	mode := fs.String("mode", "copy", "copy or build")
+	srcDir := fs.String("src-dir", "/usr/local/bin", "source directory for copy mode")
+	goDir := fs.String("go-dir", "tools/ci", "Go module directory for build mode")
+	outDir := fs.String("out-dir", ".", "output directory for prepared binaries")
+	binsCSV := fs.String("bins", "", "comma-separated binary names (defaults to all CI binaries)")
+	if err := fs.Parse(args); err != nil {
+		return 1
+	}
+	err := prexec.RunPrepareBins(ctx, prexec.PrepareBinsOptions{
+		Mode:        *mode,
+		SrcDir:      *srcDir,
+		GoModuleDir: *goDir,
+		OutDir:      *outDir,
+		Binaries:    splitCSV(*binsCSV),
+		Stdout:      stdout,
+		Stderr:      stderr,
+	})
+	return reportResult(err, stderr)
+}
+
+func runImageStep(ctx context.Context, sub string, args []string, stdout, stderr io.Writer) int {
+	fs := newFlagSet(sub, stderr)
+	repoPath := fs.String("repo", ".", "path to git repository")
+	registry := fs.String("registry", os.Getenv("CI_REGISTRY"), "container registry host")
+	registryUser := fs.String("registry-user", os.Getenv("CI_REGISTRY_USER"), "container registry username")
+	registryPassword := fs.String("registry-password", os.Getenv("CI_REGISTRY_PASSWORD"), "container registry password")
+	registryImage := fs.String("registry-image", os.Getenv("CI_REGISTRY_IMAGE"), "container image repository path")
+	commitTag := fs.String("commit-tag", os.Getenv("CI_COMMIT_TAG"), "bare release tag")
+	jobToken := fs.String("job-token", os.Getenv(config.JobTokenEnvName), "CI job token passed as build arg")
+	if err := fs.Parse(args); err != nil {
+		return 1
+	}
+	opts := prexec.ImageStepOptions{
+		RepoPath:         *repoPath,
+		Registry:         *registry,
+		RegistryUser:     *registryUser,
+		RegistryPassword: *registryPassword,
+		RegistryImage:    *registryImage,
+		CommitTag:        *commitTag,
+		JobToken:         *jobToken,
+		Stdout:           stdout,
+		Stderr:           stderr,
+	}
+	if sub == "build-reviewer-image" {
+		return reportResult(prexec.RunBuildReviewerImage(ctx, opts), stderr)
+	}
+	return reportResult(prexec.RunSecurityTrivyImage(ctx, opts), stderr)
+}
+
+func runSonarStep(ctx context.Context, args []string, stdout, stderr io.Writer) int {
+	fs := newFlagSet("security-sonarqube", stderr)
+	repoPath := fs.String("repo", ".", "path to git repository")
+	hostURL := fs.String("host-url", "", "SonarQube host URL")
+	token := fs.String("token", "", "SonarQube token")
+	projectKey := fs.String("project-key", "", "SonarQube project key")
+	coveragePath := fs.String("coverage-path", "", "optional Go coverage report path")
+	if err := fs.Parse(args); err != nil {
+		return 1
+	}
+	err := prexec.RunSecuritySonarQube(ctx, prexec.SonarOptions{
+		RepoPath:     *repoPath,
+		HostURL:      *hostURL,
+		Token:        *token,
+		ProjectKey:   *projectKey,
+		CoveragePath: *coveragePath,
+		Stdout:       stdout,
+		Stderr:       stderr,
+	})
+	return reportResult(err, stderr)
+}
+
+func runPublishCatalog(args []string, stdout, stderr io.Writer) int {
+	fs := newFlagSet("publish-catalog", stderr)
+	commitTag := fs.String("commit-tag", os.Getenv("CI_COMMIT_TAG"), "bare release tag")
+	if err := fs.Parse(args); err != nil {
+		return 1
+	}
+	return reportResult(prexec.RunPublishCatalog(*commitTag, stdout), stderr)
+}
+
+func runCoreStep(ctx context.Context, sub string, args []string, stdout, stderr io.Writer) int {
+	fs := newFlagSet(sub, stderr)
+	repoPath := fs.String("repo", ".", "path to git repository")
+	baseSHA := fs.String("base-sha", "", "diff base commit SHA")
+	headSHA := fs.String("head-sha", "", "diff head commit SHA")
+	commitlintConfig := fs.String("commitlint-config", "", "commitlint configuration file path")
+	if err := fs.Parse(args); err != nil {
+		return 1
+	}
+	opts := prexec.CoreStepOptions{
+		RepoPath:         *repoPath,
+		BaseSHA:          *baseSHA,
+		HeadSHA:          *headSHA,
+		CommitlintConfig: *commitlintConfig,
+		Stdout:           stdout,
+		Stderr:           stderr,
+	}
+	runners := map[string]func(context.Context, prexec.CoreStepOptions) error{
+		"lint-commit":       prexec.RunLintCommit,
+		"lint-markdown":     prexec.RunLintMarkdown,
+		"lint-yaml":         prexec.RunLintYAML,
+		"security-gitleaks": prexec.RunSecurityGitleaks,
+	}
+	return reportResult(runners[sub](ctx, opts), stderr)
+}
+
+func runGoStep(ctx context.Context, sub string, args []string, stdout, stderr io.Writer) int {
+	fs := newFlagSet(sub, stderr)
+	repoPath := fs.String("repo", ".", "path to git repository")
+	goDir := fs.String("go-dir", "tools/ci", "Go module directory relative to repo")
+	fmtPath := fs.String("fmt-path", "./tools", "path passed to gofmt -w")
+	golangciConfig := fs.String("golangci-config", "../../.gitlab/golangci.yml", "golangci-lint config path relative to go-dir")
+	sourceBranch := fs.String("source-branch", "", "MR source branch for fmt push")
+	remoteURL := fs.String("remote-url", "", "git remote URL for fmt push")
+	if err := fs.Parse(args); err != nil {
+		return 1
+	}
+	opts := prexec.GoStepOptions{
+		RepoPath:       *repoPath,
+		GoDir:          *goDir,
+		FmtPath:        *fmtPath,
+		GolangciConfig: *golangciConfig,
+		SourceBranch:   *sourceBranch,
+		RemoteURL:      *remoteURL,
+		Stdout:         stdout,
+		Stderr:         stderr,
+	}
+	runners := map[string]func(context.Context, prexec.GoStepOptions) error{
+		"fmt-go":   prexec.RunFmtGo,
+		"build-go": prexec.RunBuildGo,
+		"lint-go":  prexec.RunLintGo,
+		"test-go":  prexec.RunTestGo,
+	}
+	return reportResult(runners[sub](ctx, opts), stderr)
+}
+
+func runIaCStep(ctx context.Context, sub string, args []string, stdout, stderr io.Writer) int {
+	fs := newFlagSet(sub, stderr)
+	repoPath := fs.String("repo", ".", "path to git repository")
+	dir := fs.String("dir", "", "target IaC directory")
+	configPath := fs.String("config-path", "", "fallback ansible.cfg path relative to repo")
+	lintConfigPath := fs.String("lint-config-path", "", "optional ansible-lint config path")
+	checkovSkip := fs.String("checkov-skip", "", "comma-separated Checkov skip IDs")
+	sourceBranch := fs.String("source-branch", "", "MR source branch for fmt push")
+	remoteURL := fs.String("remote-url", "", "git remote URL for fmt push")
+	if err := fs.Parse(args); err != nil {
+		return 1
+	}
+	opts := prexec.IaCStepOptions{
+		RepoPath:       *repoPath,
+		Dir:            *dir,
+		ConfigPath:     *configPath,
+		LintConfigPath: *lintConfigPath,
+		CheckovSkip:    *checkovSkip,
+		SourceBranch:   *sourceBranch,
+		RemoteURL:      *remoteURL,
+		Stdout:         stdout,
+		Stderr:         stderr,
+	}
+	runners := map[string]func(context.Context, prexec.IaCStepOptions) error{
+		"fmt-terraform":              prexec.RunFmtTerraform,
+		"security-checkov-terraform": prexec.RunSecurityCheckovTerraform,
+		"fmt-packer":                 prexec.RunFmtPacker,
+		"lint-ansible":               prexec.RunLintAnsible,
+		"security-checkov-ansible":   prexec.RunSecurityCheckovAnsible,
+	}
+	return reportResult(runners[sub](ctx, opts), stderr)
+}
+
+func runPackageTerraformModule(ctx context.Context, args []string, stdout, stderr io.Writer) int {
+	fs := newFlagSet("package-tf-module", stderr)
+	commitTag := fs.String("commit-tag", os.Getenv("CI_COMMIT_TAG"), "release tag")
+	tagPrefix := fs.String("tag-prefix", "", "tag prefix stripped before semver validation")
+	moduleDir := fs.String("module-dir", ".", "Terraform module directory")
+	moduleName := fs.String("module-name", os.Getenv("CI_PROJECT_NAME"), "module name")
+	moduleSystem := fs.String("module-system", "local", "target provider/system")
+	outDir := fs.String("out-dir", "", "output directory for tarball")
+	apiURL := fs.String("api-url", "", "GitLab API v4 URL")
+	projectID := fs.String("project-id", "", "GitLab project ID")
+	jobToken := fs.String("job-token", "", "GitLab CI job token")
+	upload := fs.Bool("upload", false, "upload archive to GitLab Terraform Module Registry")
+	if err := fs.Parse(args); err != nil {
+		return 1
+	}
+	tarPath, err := prexec.RunPackageTerraformModule(ctx, prexec.PackageTerraformModuleOptions{
+		CommitTag:    *commitTag,
+		TagPrefix:    *tagPrefix,
+		ModuleDir:    *moduleDir,
+		ModuleName:   *moduleName,
+		ModuleSystem: *moduleSystem,
+		OutDir:       *outDir,
+		APIURL:       *apiURL,
+		ProjectID:    *projectID,
+		JobToken:     *jobToken,
+		Upload:       *upload,
+		Stdout:       stdout,
+		Stderr:       stderr,
+	})
+	if err != nil {
+		return reportResult(err, stderr)
+	}
+	_, _ = fmt.Fprintf(stdout, "Packaged %s\n", tarPath)
+	return 0
+}
+
+func newFlagSet(name string, stderr io.Writer) *flag.FlagSet {
+	fs := flag.NewFlagSet(name, flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	return fs
+}
+
+func splitCSV(raw string) []string {
+	if strings.TrimSpace(raw) == "" {
+		return nil
+	}
+	var out []string
+	for _, item := range strings.Split(raw, ",") {
+		if trimmed := strings.TrimSpace(item); trimmed != "" {
+			out = append(out, trimmed)
+		}
+	}
+	return out
+}
+
+func reportResult(err error, stderr io.Writer) int {
+	if err != nil {
+		_, _ = fmt.Fprintln(stderr, "Error:", err)
+		return 1
+	}
+	return 0
+}
+
+func main() {
+	os.Exit(runSubcommand(context.Background(), os.Args[1:], os.Stdout, os.Stderr))
+}
