@@ -82,18 +82,29 @@ func TestRunFmtGo(t *testing.T) {
 			if err != nil {
 				t.Fatalf("RunFmtGo() error = %v", err)
 			}
-			assertFmtGoOutcome(t, calls, pushes, tc.wantPath, tc.wantPush, tc.branch, tc.remoteURL, tc.token)
+			var wantPush *recordedPush
+			if tc.wantPush {
+				wantPush = &recordedPush{
+					repoPath:  repoDir,
+					message:   "style: gofmt",
+					branch:    tc.branch,
+					remoteURL: tc.remoteURL,
+					username:  fmtpush.JobTokenUsername,
+					password:  tc.token,
+				}
+			}
+			assertFmtGoOutcome(t, calls, pushes, tc.wantPath, wantPush)
 		})
 	}
 }
 
-func assertFmtGoOutcome(t *testing.T, calls []recordedCall, pushes []recordedPush, wantPath string, wantPush bool, branch, remoteURL, token string) {
+func assertFmtGoOutcome(t *testing.T, calls []recordedCall, pushes []recordedPush, wantPath string, wantPush *recordedPush) {
 	t.Helper()
 	if len(calls) != 1 {
 		t.Fatalf("calls count = %d, want 1", len(calls))
 	}
 	assertCall(t, calls[0], "gofmt", []string{"-w", wantPath})
-	if !wantPush {
+	if wantPush == nil {
 		if len(pushes) != 0 {
 			t.Fatalf("pushes = %+v, want none", pushes)
 		}
@@ -102,17 +113,8 @@ func assertFmtGoOutcome(t *testing.T, calls []recordedCall, pushes []recordedPus
 	if len(pushes) != 1 {
 		t.Fatalf("pushes count = %d, want 1", len(pushes))
 	}
-	got := pushes[0]
-	want := recordedPush{
-		repoPath:  calls[0].dir,
-		message:   "style: gofmt",
-		branch:    branch,
-		remoteURL: remoteURL,
-		username:  fmtpush.JobTokenUsername,
-		password:  token,
-	}
-	if got != want {
-		t.Errorf("push = %+v, want %+v", got, want)
+	if pushes[0] != *wantPush {
+		t.Errorf("push = %+v, want %+v", pushes[0], *wantPush)
 	}
 }
 
