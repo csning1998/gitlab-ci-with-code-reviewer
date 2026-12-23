@@ -154,6 +154,20 @@ func TestRunSubcommand_EndToEnd(t *testing.T) {
 	}
 }
 
+func assertUsageOmitsSecrets(t *testing.T, out string, secrets, flags []string) {
+	t.Helper()
+	for _, secret := range secrets {
+		if strings.Contains(out, secret) {
+			t.Errorf("stderr = %q, must not leak env secret %q", out, secret)
+		}
+	}
+	for _, flagName := range flags {
+		if !strings.Contains(out, flagName) {
+			t.Errorf("stderr = %q, want usage flag %q", out, flagName)
+		}
+	}
+}
+
 func TestRunImageStep_UsageOmitsEnvSecrets(t *testing.T) {
 	const (
 		regSecret = "synthetic-registry-password"
@@ -178,17 +192,7 @@ func TestRunImageStep_UsageOmitsEnvSecrets(t *testing.T) {
 			if code := runSubcommand(context.Background(), tc.args, &stdout, &stderr); code != 1 {
 				t.Errorf("exit code = %d, want 1", code)
 			}
-			out := stderr.String()
-			for _, secret := range []string{regSecret, jobSecret} {
-				if strings.Contains(out, secret) {
-					t.Errorf("stderr = %q, must not leak env secret %q", out, secret)
-				}
-			}
-			for _, flagName := range []string{"-registry-password", "-job-token"} {
-				if !strings.Contains(out, flagName) {
-					t.Errorf("stderr = %q, want usage flag %q", out, flagName)
-				}
-			}
+			assertUsageOmitsSecrets(t, stderr.String(), []string{regSecret, jobSecret}, []string{"-registry-password", "-job-token"})
 		})
 	}
 }
