@@ -53,6 +53,10 @@ func runSubcommand(ctx context.Context, args []string, stdout, stderr io.Writer)
 		return runJVMStep(ctx, sub, rest, stdout, stderr)
 	case "fmt-rust", "lint-rust", "build-rust", "test-rust":
 		return runRustStep(ctx, sub, rest, stdout, stderr)
+	case "fmt-python", "lint-python", "test-python":
+		return runPythonStep(ctx, sub, rest, stdout, stderr)
+	case "fmt-csharp", "lint-csharp", "build-csharp", "test-csharp":
+		return runCSharpStep(ctx, sub, rest, stdout, stderr)
 	default:
 		_, _ = fmt.Fprintf(stderr, "Error: unknown subcommand %q\n", sub)
 		return 1
@@ -349,6 +353,61 @@ func runRustStep(ctx context.Context, sub string, args []string, stdout, stderr 
 		"lint-rust":  prexec.RunLintRust,
 		"build-rust": prexec.RunBuildRust,
 		"test-rust":  prexec.RunTestRust,
+	}
+	return reportResult(runners[sub](ctx, opts), stderr)
+}
+
+func runPythonStep(ctx context.Context, sub string, args []string, stdout, stderr io.Writer) int {
+	fs := newFlagSet(sub, stderr)
+	repoPath := fs.String(flagRepo, ".", flagRepoDesc)
+	pkgMgr := fs.String("package-manager", "pip", "Python package manager: pip or uv")
+	testCmd := fs.String("test-cmd", "pytest", "shell command executed by test-python")
+	sourceBranch := fs.String(flagSourceBranch, "", flagSourceBranchDesc)
+	remoteURL := fs.String(flagRemoteURL, "", flagRemoteURLDesc)
+	if err := fs.Parse(args); err != nil {
+		return 1
+	}
+	opts := prexec.PythonStepOptions{
+		RepoPath:       *repoPath,
+		PackageManager: *pkgMgr,
+		TestCmd:        *testCmd,
+		SourceBranch:   *sourceBranch,
+		RemoteURL:      *remoteURL,
+		Stdout:         stdout,
+		Stderr:         stderr,
+	}
+	runners := map[string]func(context.Context, prexec.PythonStepOptions) error{
+		"fmt-python":  prexec.RunFmtPython,
+		"lint-python": prexec.RunLintPython,
+		"test-python": prexec.RunTestPython,
+	}
+	return reportResult(runners[sub](ctx, opts), stderr)
+}
+
+func runCSharpStep(ctx context.Context, sub string, args []string, stdout, stderr io.Writer) int {
+	fs := newFlagSet(sub, stderr)
+	repoPath := fs.String(flagRepo, ".", flagRepoDesc)
+	dir := fs.String(flagDir, ".", "directory containing solution or project relative to repo")
+	cfg := fs.String("configuration", "Release", "configuration passed to dotnet build and dotnet test")
+	sourceBranch := fs.String(flagSourceBranch, "", flagSourceBranchDesc)
+	remoteURL := fs.String(flagRemoteURL, "", flagRemoteURLDesc)
+	if err := fs.Parse(args); err != nil {
+		return 1
+	}
+	opts := prexec.CSharpStepOptions{
+		RepoPath:      *repoPath,
+		Dir:           *dir,
+		Configuration: *cfg,
+		SourceBranch:  *sourceBranch,
+		RemoteURL:     *remoteURL,
+		Stdout:        stdout,
+		Stderr:        stderr,
+	}
+	runners := map[string]func(context.Context, prexec.CSharpStepOptions) error{
+		"fmt-csharp":   prexec.RunFmtCSharp,
+		"lint-csharp":  prexec.RunLintCSharp,
+		"build-csharp": prexec.RunBuildCSharp,
+		"test-csharp":  prexec.RunTestCSharp,
 	}
 	return reportResult(runners[sub](ctx, opts), stderr)
 }

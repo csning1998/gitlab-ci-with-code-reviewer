@@ -42,6 +42,13 @@ var allSubcommands = []string{
 	"lint-rust",
 	"build-rust",
 	"test-rust",
+	"fmt-python",
+	"lint-python",
+	"test-python",
+	"fmt-csharp",
+	"lint-csharp",
+	"build-csharp",
+	"test-csharp",
 }
 
 func writeTestFile(t *testing.T, path string, mode os.FileMode) {
@@ -283,6 +290,47 @@ func TestRunRustStep_Contract(t *testing.T) {
 			}
 			if !strings.Contains(stderr.String(), "Error:") {
 				t.Errorf("stderr = %q, want Error prefix", stderr.String())
+			}
+		})
+	}
+}
+
+type contractErrorCase struct {
+	name    string
+	args    []string
+	wantErr string
+}
+
+func TestRunPythonStep_Contract(t *testing.T) {
+	emptyDir := t.TempDir()
+	assertContractErrors(t, []contractErrorCase{
+		{name: "fmt-python rejects unsupported package manager", args: []string{"fmt-python", "--repo=" + emptyDir, "--package-manager=poetry"}, wantErr: "unsupported package manager"},
+		{name: "lint-python rejects unsupported package manager", args: []string{"lint-python", "--repo=" + emptyDir, "--package-manager=poetry"}, wantErr: "unsupported package manager"},
+		{name: "test-python rejects unsupported package manager", args: []string{"test-python", "--repo=" + emptyDir, "--package-manager=poetry"}, wantErr: "unsupported package manager"},
+	})
+}
+
+func TestRunCSharpStep_Contract(t *testing.T) {
+	emptyDir := t.TempDir()
+	assertContractErrors(t, []contractErrorCase{
+		{name: "fmt-csharp fails without dotnet on PATH", args: []string{"fmt-csharp", "--repo=" + emptyDir, "--dir=."}, wantErr: "Error:"},
+		{name: "lint-csharp fails without dotnet on PATH", args: []string{"lint-csharp", "--repo=" + emptyDir, "--dir=."}, wantErr: "Error:"},
+		{name: "build-csharp fails without dotnet on PATH", args: []string{"build-csharp", "--repo=" + emptyDir, "--dir=.", "--configuration=Release"}, wantErr: "Error:"},
+		{name: "test-csharp fails without dotnet on PATH", args: []string{"test-csharp", "--repo=" + emptyDir, "--dir=.", "--configuration=Release"}, wantErr: "Error:"},
+	})
+}
+
+func assertContractErrors(t *testing.T, tests []contractErrorCase) {
+	t.Helper()
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("PATH", "")
+			var stdout, stderr bytes.Buffer
+			if got := runSubcommand(context.Background(), tc.args, &stdout, &stderr); got != 1 {
+				t.Fatalf("exit code = %d, want 1 (stderr=%q)", got, stderr.String())
+			}
+			if !strings.Contains(stderr.String(), tc.wantErr) {
+				t.Errorf("stderr = %q, want substring %q", stderr.String(), tc.wantErr)
 			}
 		})
 	}
