@@ -13,7 +13,7 @@ type Config struct {
 	APIURL    string
 	ProjectID string
 	MRIID     string
-	// GitLabToken holds the merge request API credential for binaries that only need GitLab API access.
+	// GitLabToken stores the merge request API credential for binaries that only need GitLab API access.
 	GitLabToken          string
 	GeminiModel          string
 	GeminiKey            string
