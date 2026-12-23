@@ -14,7 +14,7 @@ import (
 func main() {
 	cfg := config.LoadEnvFile()
 	if cfg.GitLabToken == "" {
-		fmt.Fprintf(os.Stderr, "Error: need %s or %s to read the MR description.\n", config.ClaudeReviewTokenEnvName, config.GeminiReviewTokenEnvName)
+		fmt.Fprintf(os.Stderr, "Error: need %s to read the MR description.\n", config.ReviewTokenEnvName)
 		os.Exit(1)
 	}
 
@@ -27,7 +27,7 @@ func main() {
 	// The token check runs after the local configuration checks, which report a configuration error without a network call.
 	token, err := gitlabtoken.New(context.Background(), cfg.APIURL, cfg.GitLabToken)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "Error: failed to confirm that %s or %s carries a fine-grained personal access token: %v\n", config.ClaudeReviewTokenEnvName, config.GeminiReviewTokenEnvName, err)
+		fmt.Fprintf(os.Stderr, "Error: failed to confirm that %s contains a fine-grained personal access token: %v\n", config.ReviewTokenEnvName, err)
 		os.Exit(1)
 	}
 

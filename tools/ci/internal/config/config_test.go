@@ -12,7 +12,7 @@ func clearRequiredEnv(t *testing.T) {
 	t.Helper()
 	for _, name := range []string{
 		"CI_API_V4_URL", "CI_PROJECT_ID", "CI_MERGE_REQUEST_IID",
-		ClaudeReviewTokenEnvName, GeminiReviewTokenEnvName,
+		ReviewTokenEnvName, "CLAUDE_MR_REVIEWER", "GEMINI_MR_REVIEWER",
 		"GEMINI_MODEL", "GEMINI_API_KEY", "CLAUDE_MODEL", "CLAUDE_API_KEY",
 		"CLAUDE_MAX_TOKENS", "CLAUDE_TIMEOUT_MINUTES",
 	} {
@@ -25,8 +25,7 @@ func clearRequiredEnv(t *testing.T) {
 
 func TestLoadEnvFile_AllFieldsPopulated(t *testing.T) {
 	clearRequiredEnv(t)
-	t.Setenv(ClaudeReviewTokenEnvName, claudeTokenValue)
-	t.Setenv(GeminiReviewTokenEnvName, geminiTokenValue)
+	t.Setenv(ReviewTokenEnvName, reviewTokenValue)
 	t.Setenv("GEMINI_MODEL", "gemini-custom")
 	t.Setenv("GEMINI_API_KEY", "gkey")
 	t.Setenv("CLAUDE_MODEL", "claude-custom")
@@ -38,8 +37,8 @@ func TestLoadEnvFile_AllFieldsPopulated(t *testing.T) {
 	if cfg.APIURL != "https://gitlab.example.com/api/v4" || cfg.ProjectID != "1" || cfg.MRIID != "2" {
 		t.Errorf("LoadEnvFile() = %+v, want the required CI fields populated verbatim", cfg)
 	}
-	if cfg.ClaudeToken != claudeTokenValue || cfg.GeminiToken != geminiTokenValue {
-		t.Errorf("LoadEnvFile() = %+v, want both provider tokens populated", cfg)
+	if cfg.GitLabToken != reviewTokenValue {
+		t.Errorf("LoadEnvFile().GitLabToken = %q, want %q", cfg.GitLabToken, reviewTokenValue)
 	}
 	if cfg.GeminiModel != "gemini-custom" || cfg.ClaudeModel != "claude-custom" {
 		t.Errorf("LoadEnvFile() = %+v, want the model overrides honored", cfg)
@@ -72,58 +71,55 @@ func TestLoadEnvFile_DefaultsForOptionalFields(t *testing.T) {
 	}
 }
 
-func TestLoadEnvFile_GitLabTokenPrefersClaudeOverGemini(t *testing.T) {
+func TestLoadEnvFile_GitLabTokenReadsReviewToken(t *testing.T) {
 	clearRequiredEnv(t)
-	t.Setenv(ClaudeReviewTokenEnvName, claudeTokenValue)
-	t.Setenv(GeminiReviewTokenEnvName, geminiTokenValue)
+	t.Setenv(ReviewTokenEnvName, reviewTokenValue)
 
 	cfg := LoadEnvFile()
-	if cfg.GitLabToken != claudeTokenValue {
-		t.Errorf("LoadEnvFile().GitLabToken = %q, want it to prefer the Claude token when both are set", cfg.GitLabToken)
+	if cfg.GitLabToken != reviewTokenValue {
+		t.Errorf("LoadEnvFile().GitLabToken = %q, want %q from %s", cfg.GitLabToken, reviewTokenValue, ReviewTokenEnvName)
 	}
 }
 
-func TestLoadEnvFile_GitLabTokenFallsBackToGemini(t *testing.T) {
-	clearRequiredEnv(t)
-	t.Setenv(GeminiReviewTokenEnvName, geminiTokenValue)
-
-	cfg := LoadEnvFile()
-	if cfg.GitLabToken != geminiTokenValue {
-		t.Errorf("LoadEnvFile().GitLabToken = %q, want it to fall back to the Gemini token", cfg.GitLabToken)
-	}
-}
-
-func TestLoadEnvFile_GitLabTokenEmptyWhenNeitherProviderSet(t *testing.T) {
+func TestLoadEnvFile_GitLabTokenEmptyWhenUnset(t *testing.T) {
 	clearRequiredEnv(t)
 	cfg := LoadEnvFile()
 	if cfg.GitLabToken != "" {
-		t.Errorf("LoadEnvFile().GitLabToken = %q, want empty when neither provider token is set", cfg.GitLabToken)
+		t.Errorf("LoadEnvFile().GitLabToken = %q, want empty when no token variable is set", cfg.GitLabToken)
+	}
+}
+
+func TestLoadEnvFile_GitLabTokenIgnoresLegacyVariables(t *testing.T) {
+	clearRequiredEnv(t)
+	t.Setenv("CLAUDE_MR_REVIEWER", claudeTokenValue)
+	t.Setenv("GEMINI_MR_REVIEWER", geminiTokenValue)
+
+	cfg := LoadEnvFile()
+	if cfg.GitLabToken != "" {
+		t.Errorf("LoadEnvFile().GitLabToken = %q, want empty when only legacy variables are set", cfg.GitLabToken)
 	}
 }
 
 func TestLoadEnvFile_WhitespaceOnlyRequiredVar_TreatedAsMissing(t *testing.T) {
-	// requireEnvVar trims before checking emptiness, so a value of pure whitespace must be
-	// treated identically to an unset variable rather than accepted verbatim.
+	// Trimming whitespace before emptiness checks keeps blank variables from bypassing missing-token guards.
 	clearRequiredEnv(t)
-	t.Setenv(ClaudeReviewTokenEnvName, "   ")
+	t.Setenv(ReviewTokenEnvName, "   ")
 	cfg := LoadEnvFile()
-	if cfg.ClaudeToken != "" {
-		t.Errorf("LoadEnvFile().ClaudeToken = %q, want empty for a whitespace-only value", cfg.ClaudeToken)
+	if cfg.GitLabToken != "" {
+		t.Errorf("LoadEnvFile().GitLabToken = %q, want empty for a whitespace-only value", cfg.GitLabToken)
 	}
 }
 
 func TestLoadEnvFile_WhitespacePaddedValue_Trimmed(t *testing.T) {
 	clearRequiredEnv(t)
-	t.Setenv(ClaudeReviewTokenEnvName, "  "+claudeTokenValue+"  ")
+	t.Setenv(ReviewTokenEnvName, "  "+reviewTokenValue+"  ")
 	cfg := LoadEnvFile()
-	if cfg.ClaudeToken != claudeTokenValue {
-		t.Errorf("LoadEnvFile().ClaudeToken = %q, want the value trimmed of surrounding whitespace", cfg.ClaudeToken)
+	if cfg.GitLabToken != reviewTokenValue {
+		t.Errorf("LoadEnvFile().GitLabToken = %q, want the value trimmed of surrounding whitespace", cfg.GitLabToken)
 	}
 }
 
-// executeConfigSubprocess re-executes the current test binary as a child process with the given
-// extra environment variables, since requireEnvVar and lookupEnvInt call os.Exit on failure and
-// would otherwise terminate the parent test runner.
+// executeConfigSubprocess isolates LoadEnvFile in a child process to trap os.Exit calls from failing validation.
 func executeConfigSubprocess(t *testing.T, extraEnv ...string) (exitCode int, stdout string) {
 	t.Helper()
 	cmd := exec.Command(os.Args[0], "-test.run=TestLoadEnvFileSubprocessHelper")
@@ -142,8 +138,7 @@ func executeConfigSubprocess(t *testing.T, extraEnv ...string) (exitCode int, st
 	return exitErr.ExitCode(), out.String()
 }
 
-// TestLoadEnvFileSubprocessHelper is not a real test; it is re-executed in isolation by
-// executeConfigSubprocess to observe LoadEnvFile()'s os.Exit(1) behavior on missing/invalid configuration.
+// TestLoadEnvFileSubprocessHelper serves solely as the child entrypoint for executeConfigSubprocess exit assertions.
 func TestLoadEnvFileSubprocessHelper(t *testing.T) {
 	if os.Getenv("BE_CONFIG_LOAD") != "1" {
 		t.Skip("only runs as a re-executed subprocess")
@@ -209,11 +204,11 @@ func TestLoadEnvFile_InvalidClaudeTimeoutMinutes_ExitsNonzero(t *testing.T) {
 
 func TestLoadEnvFile_AppliesDotEnvWhenProcessEnvEmpty(t *testing.T) {
 	clearRequiredEnv(t)
-	// Clear the seeded required vars so the file can supply them.
+	// Clear seeded required variables to allow the dotenv fixture to supply them.
 	t.Setenv("CI_API_V4_URL", "")
 	t.Setenv("CI_PROJECT_ID", "")
 	t.Setenv("CI_MERGE_REQUEST_IID", "")
-	t.Setenv(ClaudeReviewTokenEnvName, "")
+	t.Setenv(ReviewTokenEnvName, "")
 
 	dir := t.TempDir()
 	t.Chdir(dir)
@@ -222,7 +217,7 @@ func TestLoadEnvFile_AppliesDotEnvWhenProcessEnvEmpty(t *testing.T) {
 		"export CI_API_V4_URL=https://from-file.example/api/v4\n" +
 		"CI_PROJECT_ID=\"42\"\n" +
 		"CI_MERGE_REQUEST_IID='7'\n" +
-		ClaudeReviewTokenEnvName + "=" + fileTokenValue + "\n"
+		ReviewTokenEnvName + "=" + fileTokenValue + "\n"
 	if err := os.WriteFile(".env", []byte(content), 0o600); err != nil {
 		t.Fatalf("write .env: %v", err)
 	}
@@ -234,24 +229,24 @@ func TestLoadEnvFile_AppliesDotEnvWhenProcessEnvEmpty(t *testing.T) {
 	if cfg.ProjectID != "42" || cfg.MRIID != "7" {
 		t.Errorf("ProjectID/MRIID = %q/%q, want 42/7 from .env", cfg.ProjectID, cfg.MRIID)
 	}
-	if cfg.ClaudeToken != fileTokenValue {
-		t.Errorf("ClaudeToken = %q, want %q from .env", cfg.ClaudeToken, fileTokenValue)
+	if cfg.GitLabToken != fileTokenValue {
+		t.Errorf("GitLabToken = %q, want %q from .env", cfg.GitLabToken, fileTokenValue)
 	}
 }
 
 func TestLoadEnvFile_ProcessEnvOverridesDotEnv(t *testing.T) {
 	clearRequiredEnv(t)
-	t.Setenv(ClaudeReviewTokenEnvName, processTokenValue)
+	t.Setenv(ReviewTokenEnvName, processTokenValue)
 
 	dir := t.TempDir()
 	t.Chdir(dir)
-	if err := os.WriteFile(".env", []byte(ClaudeReviewTokenEnvName+"="+fileTokenValue+"\n"), 0o600); err != nil {
+	if err := os.WriteFile(".env", []byte(ReviewTokenEnvName+"="+fileTokenValue+"\n"), 0o600); err != nil {
 		t.Fatalf("write .env: %v", err)
 	}
 
 	cfg := LoadEnvFile()
-	if cfg.ClaudeToken != processTokenValue {
-		t.Errorf("ClaudeToken = %q, want process environment to override .env", cfg.ClaudeToken)
+	if cfg.GitLabToken != processTokenValue {
+		t.Errorf("GitLabToken = %q, want process environment to override .env", cfg.GitLabToken)
 	}
 }
 
