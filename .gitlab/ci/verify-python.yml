@@ -11,6 +11,7 @@ verify:python-tooling:
         - fixtures/python-canary/**/*
         - fixtures/python-negative/**/*
         - .gitlab/ci/verify-python.yml
+        - pyproject.toml
   before_script:
     - pip install --no-cache-dir ruff
   script:
