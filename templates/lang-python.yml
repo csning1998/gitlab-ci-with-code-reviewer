@@ -7,7 +7,7 @@ spec:
       description: 'Package manager to use: pip or uv.'
     python_image:
       default: 'python:3.11-alpine'
-      description: 'Python image. For uv, use ghcr.io/astral-sh/uv:alpine.'
+      description: 'Python image. For uv, use ghcr.io/astral-sh/uv:python3.11-alpine.'
     python_globs:
       type: array
       default: ['**/*.py']

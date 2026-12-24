@@ -46,7 +46,7 @@ verify:python-pr-exec:
       - PYTHON_PACKAGE_MANAGER: 'pip'
         PYTHON_VERIFY_IMAGE: 'python:3.11-alpine'
       - PYTHON_PACKAGE_MANAGER: 'uv'
-        PYTHON_VERIFY_IMAGE: 'ghcr.io/astral-sh/uv:alpine'
+        PYTHON_VERIFY_IMAGE: 'ghcr.io/astral-sh/uv:python3.11-alpine'
   script:
     - >-
       ./pr-exec lint-python
