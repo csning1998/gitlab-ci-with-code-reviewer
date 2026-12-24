@@ -47,81 +47,18 @@ func TestRunFmtTypeScript(t *testing.T) {
 	})
 }
 
-func TestRunLintAndTestTypeScript(t *testing.T) {
+func TestRunTestTypeScript(t *testing.T) {
 	repoDir := t.TempDir()
-	const (
-		frontendDir = "frontend"
-		backendDir  = "backend"
-		installCmd  = "install"
-		noEmitFlag  = "--noEmit"
-	)
-
-	tests := []struct {
-		name      string
-		dir       string
-		target    string
-		run       func(opts TypeScriptStepOptions) error
-		wantCalls []recordedCall
-		wantError string
-	}{
-		{
-			name:   "lint frontend runs vue-tsc",
-			dir:    frontendDir,
-			target: frontendDir,
-			run:    func(opts TypeScriptStepOptions) error { return RunLintTypeScript(context.Background(), opts) },
-			wantCalls: []recordedCall{
-				{dir: filepath.Join(repoDir, frontendDir), name: "bun", args: []string{installCmd}},
-				{dir: filepath.Join(repoDir, frontendDir), name: "bunx", args: []string{"vue-tsc", noEmitFlag}},
-			},
-		},
-		{
-			name:   "lint backend runs tsc",
-			dir:    backendDir,
-			target: backendDir,
-			run:    func(opts TypeScriptStepOptions) error { return RunLintTypeScript(context.Background(), opts) },
-			wantCalls: []recordedCall{
-				{dir: filepath.Join(repoDir, backendDir), name: "bun", args: []string{installCmd}},
-				{dir: filepath.Join(repoDir, backendDir), name: "bunx", args: []string{"tsc", noEmitFlag}},
-			},
-		},
-		{
-			name:   "lint defaults dir to repo root",
-			target: backendDir,
-			run:    func(opts TypeScriptStepOptions) error { return RunLintTypeScript(context.Background(), opts) },
-			wantCalls: []recordedCall{
-				{dir: repoDir, name: "bun", args: []string{installCmd}},
-				{dir: repoDir, name: "bunx", args: []string{"tsc", noEmitFlag}},
-			},
-		},
-		{
-			name:      "lint rejects unsupported target",
-			dir:       "mobile",
-			target:    "mobile",
-			run:       func(opts TypeScriptStepOptions) error { return RunLintTypeScript(context.Background(), opts) },
-			wantError: "unsupported target",
-		},
-		{
-			name: "test installs frozen lockfile and runs workspace tests",
-			run:  func(opts TypeScriptStepOptions) error { return RunTestTypeScript(context.Background(), opts) },
-			wantCalls: []recordedCall{
-				{dir: repoDir, name: "bun", args: []string{installCmd, "--frozen-lockfile"}},
-				{dir: repoDir, name: "bun", args: []string{"run", "--filter", "*", "test"}},
-			},
-		},
+	var calls []recordedCall
+	err := RunTestTypeScript(context.Background(), TypeScriptStepOptions{
+		RepoPath: repoDir,
+		Exec:     newExecRecorder(&calls),
+	})
+	wantCalls := []recordedCall{
+		{dir: repoDir, name: "bun", args: []string{"install", "--frozen-lockfile"}},
+		{dir: repoDir, name: "bun", args: []string{"run", "--filter", "*", "test"}},
 	}
-
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			var calls []recordedCall
-			err := tc.run(TypeScriptStepOptions{
-				RepoPath: repoDir,
-				Dir:      tc.dir,
-				Target:   tc.target,
-				Exec:     newExecRecorder(&calls),
-			})
-			assertFmtCCppResult(t, err, tc.wantError, calls, tc.wantCalls)
-		})
-	}
+	assertFmtCCppResult(t, err, "", calls, wantCalls)
 }
 
 func TestRunLintTypeScript_ToolSelection(t *testing.T) {
@@ -148,6 +85,7 @@ func TestRunLintTypeScript_ToolSelection(t *testing.T) {
 		{name: "explicit unsupported tool returns error", dir: frontendDir, target: frontendDir, tool: "eslint", wantError: "unsupported tool"},
 		{name: "empty tool falls back to frontend target", dir: frontendDir, target: frontendDir, wantTool: "vue-tsc"},
 		{name: "whitespace tool falls back to backend target", dir: backendDir, target: backendDir, tool: "   ", wantTool: "tsc"},
+		{name: "empty dir defaults to repo root", target: backendDir, wantTool: "tsc"},
 		{name: "empty tool with unsupported target returns error", dir: "mobile", target: "mobile", wantError: "unsupported target"},
 	}
 
