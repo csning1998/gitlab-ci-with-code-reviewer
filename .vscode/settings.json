@@ -27,7 +27,14 @@
         "editor.tabSize": 2
     },
     "[json]": {
-        "editor.defaultFormatter": "esbenp.prettier-vscode"
+        "editor.defaultFormatter": "esbenp.prettier-vscode",
+        "editor.tabSize": 4,
+        "editor.indentSize": 4
+    },
+    "[jsonc]": {
+        "editor.defaultFormatter": "esbenp.prettier-vscode",
+        "editor.tabSize": 4,
+        "editor.indentSize": 4
     },
     "markdownlint.config": {
         "extends": "./.markdownlint.json"
