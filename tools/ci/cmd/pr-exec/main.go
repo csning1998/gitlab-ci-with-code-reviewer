@@ -57,6 +57,8 @@ func runSubcommand(ctx context.Context, args []string, stdout, stderr io.Writer)
 		return runPythonStep(ctx, sub, rest, stdout, stderr)
 	case "fmt-csharp", "lint-csharp", "build-csharp", "test-csharp":
 		return runCSharpStep(ctx, sub, rest, stdout, stderr)
+	case "fmt-typescript", "lint-typescript", "test-typescript":
+		return runTypeScriptStep(ctx, sub, rest, stdout, stderr)
 	default:
 		_, _ = fmt.Fprintf(stderr, "Error: unknown subcommand %q\n", sub)
 		return 1
@@ -408,6 +410,33 @@ func runCSharpStep(ctx context.Context, sub string, args []string, stdout, stder
 		"lint-csharp":  prexec.RunLintCSharp,
 		"build-csharp": prexec.RunBuildCSharp,
 		"test-csharp":  prexec.RunTestCSharp,
+	}
+	return reportResult(runners[sub](ctx, opts), stderr)
+}
+
+func runTypeScriptStep(ctx context.Context, sub string, args []string, stdout, stderr io.Writer) int {
+	fs := newFlagSet(sub, stderr)
+	repoPath := fs.String(flagRepo, ".", flagRepoDesc)
+	dir := fs.String(flagDir, ".", "directory containing package.json relative to repo")
+	target := fs.String("target", "", "TypeScript lint target: frontend or backend")
+	sourceBranch := fs.String(flagSourceBranch, "", flagSourceBranchDesc)
+	remoteURL := fs.String(flagRemoteURL, "", flagRemoteURLDesc)
+	if err := fs.Parse(args); err != nil {
+		return 1
+	}
+	opts := prexec.TypeScriptStepOptions{
+		RepoPath:     *repoPath,
+		Dir:          *dir,
+		Target:       *target,
+		SourceBranch: *sourceBranch,
+		RemoteURL:    *remoteURL,
+		Stdout:       stdout,
+		Stderr:       stderr,
+	}
+	runners := map[string]func(context.Context, prexec.TypeScriptStepOptions) error{
+		"fmt-typescript":  prexec.RunFmtTypeScript,
+		"lint-typescript": prexec.RunLintTypeScript,
+		"test-typescript": prexec.RunTestTypeScript,
 	}
 	return reportResult(runners[sub](ctx, opts), stderr)
 }

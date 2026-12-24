@@ -26,13 +26,10 @@ fmt:typescript:
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
       changes: $[[ inputs.ts_globs ]]
-  before_script:
-    - bun install
   script:
-    - bunx prettier --write .
-    - |
-      ./fmt-commit-pusher --message "style: prettier fmt" \
-        --remote-url "https://${CI_SERVER_HOST}/${CI_PROJECT_PATH}.git"
+    - >-
+      ./pr-exec fmt-typescript
+      --remote-url "https://${CI_SERVER_HOST}/${CI_PROJECT_PATH}.git"
 
 # Frontend and backend checks run as parallel jobs to ensure type errors
 # across both targets surface in a single pipeline run.
@@ -47,6 +44,8 @@ test:typescript:
     paths:
       - node_modules/
   needs:
+    - job: fmt:prepare-pusher
+      artifacts: true
     - job: lint:typescript-frontend
       optional: true
     - job: lint:typescript-backend
@@ -55,35 +54,40 @@ test:typescript:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
       changes: $[[ inputs.ts_globs ]]
   script:
-    - bun install --frozen-lockfile
-    - bun run --filter '*' test
+    - ./pr-exec test-typescript
 
 lint:typescript-frontend:
   stage: lint
   image: '$[[ inputs.bun_image ]]'
   interruptible: true
   needs:
+    - job: fmt:prepare-pusher
+      artifacts: true
     - job: fmt:typescript
       optional: true
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
       changes: $[[ inputs.ts_globs ]]
   script:
-    - cd $[[ inputs.frontend_dir ]]
-    - bun install
-    - bunx vue-tsc --noEmit
+    - >-
+      ./pr-exec lint-typescript
+      --target frontend
+      --dir "$[[ inputs.frontend_dir ]]"
 
 lint:typescript-backend:
   stage: lint
   image: '$[[ inputs.bun_image ]]'
   interruptible: true
   needs:
+    - job: fmt:prepare-pusher
+      artifacts: true
     - job: fmt:typescript
       optional: true
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
       changes: $[[ inputs.ts_globs ]]
   script:
-    - cd $[[ inputs.backend_dir ]]
-    - bun install
-    - bunx tsc --noEmit
+    - >-
+      ./pr-exec lint-typescript
+      --target backend
+      --dir "$[[ inputs.backend_dir ]]"

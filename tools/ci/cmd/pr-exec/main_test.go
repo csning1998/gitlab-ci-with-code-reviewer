@@ -49,6 +49,9 @@ var allSubcommands = []string{
 	"lint-csharp",
 	"build-csharp",
 	"test-csharp",
+	"fmt-typescript",
+	"lint-typescript",
+	"test-typescript",
 }
 
 func writeTestFile(t *testing.T, path string, mode os.FileMode) {
@@ -317,6 +320,16 @@ func TestRunCSharpStep_Contract(t *testing.T) {
 		{name: "lint-csharp fails without dotnet on PATH", args: []string{"lint-csharp", "--repo=" + emptyDir, "--dir=."}, wantErr: "Error:"},
 		{name: "build-csharp fails without dotnet on PATH", args: []string{"build-csharp", "--repo=" + emptyDir, "--dir=.", "--configuration=Release"}, wantErr: "Error:"},
 		{name: "test-csharp fails without dotnet on PATH", args: []string{"test-csharp", "--repo=" + emptyDir, "--dir=.", "--configuration=Release"}, wantErr: "Error:"},
+	})
+}
+
+func TestRunTypeScriptStep_Contract(t *testing.T) {
+	emptyDir := t.TempDir()
+	assertContractErrors(t, []contractErrorCase{
+		{name: "fmt-typescript fails without bun on PATH", args: []string{"fmt-typescript", "--repo=" + emptyDir}, wantErr: "bun:"},
+		{name: "lint-typescript rejects unsupported target", args: []string{"lint-typescript", "--repo=" + emptyDir, "--target=mobile"}, wantErr: "unsupported target"},
+		{name: "lint-typescript rejects missing target", args: []string{"lint-typescript", "--repo=" + emptyDir}, wantErr: "unsupported target"},
+		{name: "test-typescript fails without bun on PATH", args: []string{"test-typescript", "--repo=" + emptyDir}, wantErr: "bun:"},
 	})
 }
 
