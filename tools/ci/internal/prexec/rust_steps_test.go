@@ -61,12 +61,12 @@ func TestRunLintBuildAndTestRust(t *testing.T) {
 		wantCalls []recordedCall
 	}{
 		{
-			name: "lint defaults clippy args to -D warnings",
+			name: "lint passes no extra args when clippy args are empty",
 			dir:  "crates/app",
 			run:  func(opts RustStepOptions) error { return RunLintRust(context.Background(), opts) },
 			wantCalls: []recordedCall{
 				{dir: repoDir, name: rustupCmd, args: []string{"component", "add", "clippy"}},
-				{dir: workDir, name: cargoCmd, args: []string{"clippy", "--all-targets", "--", "-D", "warnings"}},
+				{dir: workDir, name: cargoCmd, args: []string{"clippy", "--all-targets"}},
 			},
 		},
 		{

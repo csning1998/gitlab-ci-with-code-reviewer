@@ -1,12 +1,12 @@
 ---
 verify:csharp-runtime-matrix:
   stage: build
-  image: "$DOTNET_SDK_IMAGE"
+  image: '$DOTNET_SDK_IMAGE'
   needs: []
   interruptible: true
   variables:
-    DOTNET_CLI_TELEMETRY_OPTOUT: "1"
-    DOTNET_NOLOGO: "1"
+    DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+    DOTNET_NOLOGO: '1'
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
       changes:
@@ -15,15 +15,15 @@ verify:csharp-runtime-matrix:
         - .gitlab/ci/verify-csharp.yml
   parallel:
     matrix:
-      - DOTNET_SDK_IMAGE: "mcr.microsoft.com/dotnet/sdk:8.0"
-        TARGET_TFM: "net8.0"
-        EXPECTED_TFM: ".NETCoreApp,Version=v8.0"
-      - DOTNET_SDK_IMAGE: "mcr.microsoft.com/dotnet/sdk:9.0"
-        TARGET_TFM: "net9.0"
-        EXPECTED_TFM: ".NETCoreApp,Version=v9.0"
-      - DOTNET_SDK_IMAGE: "mcr.microsoft.com/dotnet/sdk:10.0"
-        TARGET_TFM: "net10.0"
-        EXPECTED_TFM: ".NETCoreApp,Version=v10.0"
+      - DOTNET_SDK_IMAGE: 'mcr.microsoft.com/dotnet/sdk:8.0'
+        TARGET_TFM: 'net8.0'
+        EXPECTED_TFM: '.NETCoreApp,Version=v8.0'
+      - DOTNET_SDK_IMAGE: 'mcr.microsoft.com/dotnet/sdk:9.0'
+        TARGET_TFM: 'net9.0'
+        EXPECTED_TFM: '.NETCoreApp,Version=v9.0'
+      - DOTNET_SDK_IMAGE: 'mcr.microsoft.com/dotnet/sdk:10.0'
+        TARGET_TFM: 'net10.0'
+        EXPECTED_TFM: '.NETCoreApp,Version=v10.0'
   script:
     - cd fixtures/csharp-canary
     - |
@@ -44,12 +44,12 @@ verify:csharp-runtime-matrix:
 
 verify:csharp-tfm-matrix:
   stage: build
-  image: "mcr.microsoft.com/dotnet/sdk:10.0"
+  image: 'mcr.microsoft.com/dotnet/sdk:10.0'
   needs: []
   interruptible: true
   variables:
-    DOTNET_CLI_TELEMETRY_OPTOUT: "1"
-    DOTNET_NOLOGO: "1"
+    DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+    DOTNET_NOLOGO: '1'
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
       changes:
@@ -76,12 +76,12 @@ verify:csharp-tfm-matrix:
 
 verify:csharp-langversion-matrix:
   stage: build
-  image: "mcr.microsoft.com/dotnet/sdk:10.0"
+  image: 'mcr.microsoft.com/dotnet/sdk:10.0'
   needs: []
   interruptible: true
   variables:
-    DOTNET_CLI_TELEMETRY_OPTOUT: "1"
-    DOTNET_NOLOGO: "1"
+    DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+    DOTNET_NOLOGO: '1'
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
       changes:
@@ -103,12 +103,12 @@ verify:csharp-langversion-matrix:
 
 verify:csharp-tfm-floor:
   stage: build
-  image: "mcr.microsoft.com/dotnet/sdk:10.0"
+  image: 'mcr.microsoft.com/dotnet/sdk:10.0'
   needs: []
   interruptible: true
   variables:
-    DOTNET_CLI_TELEMETRY_OPTOUT: "1"
-    DOTNET_NOLOGO: "1"
+    DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+    DOTNET_NOLOGO: '1'
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
       changes:
@@ -132,12 +132,12 @@ verify:csharp-tfm-floor:
 
 verify:csharp-langversion-level:
   stage: build
-  image: "mcr.microsoft.com/dotnet/sdk:10.0"
+  image: 'mcr.microsoft.com/dotnet/sdk:10.0'
   needs: []
   interruptible: true
   variables:
-    DOTNET_CLI_TELEMETRY_OPTOUT: "1"
-    DOTNET_NOLOGO: "1"
+    DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+    DOTNET_NOLOGO: '1'
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
       changes:
@@ -163,12 +163,12 @@ verify:csharp-langversion-level:
 
 verify:csharp-tooling:
   stage: build
-  image: "mcr.microsoft.com/dotnet/sdk:10.0"
+  image: 'mcr.microsoft.com/dotnet/sdk:10.0'
   needs: []
   interruptible: true
   variables:
-    DOTNET_CLI_TELEMETRY_OPTOUT: "1"
-    DOTNET_NOLOGO: "1"
+    DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+    DOTNET_NOLOGO: '1'
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
       changes:
@@ -193,20 +193,21 @@ verify:csharp-tooling:
 
 verify:csharp-pr-exec:
   stage: build
-  image: "mcr.microsoft.com/dotnet/sdk:10.0"
+  image: 'mcr.microsoft.com/dotnet/sdk:10.0'
   needs:
     - job: fmt:prepare-pusher
       artifacts: true
   interruptible: true
   variables:
-    DOTNET_CLI_TELEMETRY_OPTOUT: "1"
-    DOTNET_NOLOGO: "1"
+    DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+    DOTNET_NOLOGO: '1'
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
       changes:
         - templates/lang-csharp.yml
         - fixtures/csharp-canary/**/*
         - .gitlab/ci/verify-csharp.yml
+        - tools/ci/**/*
   script:
     - ./pr-exec lint-csharp --dir fixtures/csharp-canary
     - ./pr-exec build-csharp --dir fixtures/csharp-canary --configuration Release

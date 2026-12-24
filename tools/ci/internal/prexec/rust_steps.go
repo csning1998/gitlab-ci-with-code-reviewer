@@ -8,13 +8,12 @@ import (
 )
 
 const (
-	rustCargoCmd          = "cargo"
-	rustRustupCmd         = "rustup"
-	rustComponentCmd      = "component"
-	rustAddCmd            = "add"
-	rustAllTargetsFlag    = "--all-targets"
-	rustDefaultClippyArgs = "-- -D warnings"
-	rustFmtCommitMsg      = "style: cargo fmt"
+	rustCargoCmd       = "cargo"
+	rustRustupCmd      = "rustup"
+	rustComponentCmd   = "component"
+	rustAddCmd         = "add"
+	rustAllTargetsFlag = "--all-targets"
+	rustFmtCommitMsg   = "style: cargo fmt"
 )
 
 // RustStepOptions configures Rust formatting, linting, build, and test subcommands.
@@ -54,8 +53,7 @@ func RunLintRust(ctx context.Context, opts RustStepOptions) error {
 	if err := execFn(ctx, repoPath, nil, stdout, stderr, rustRustupCmd, rustComponentCmd, rustAddCmd, "clippy"); err != nil {
 		return err
 	}
-	clippyArgs := firstNonEmpty(opts.ClippyArgs, rustDefaultClippyArgs)
-	args := append([]string{"clippy", rustAllTargetsFlag}, strings.Fields(clippyArgs)...)
+	args := append([]string{"clippy", rustAllTargetsFlag}, strings.Fields(opts.ClippyArgs)...)
 	return execFn(ctx, workDir, nil, stdout, stderr, rustCargoCmd, args...)
 }
 

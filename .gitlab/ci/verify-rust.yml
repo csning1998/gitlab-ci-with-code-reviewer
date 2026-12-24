@@ -1,7 +1,7 @@
 ---
 verify:rust-edition-matrix:
   stage: build
-  image: "rust:1.97-slim"
+  image: 'rust:1.97-slim'
   needs: []
   interruptible: true
   rules:
@@ -12,7 +12,7 @@ verify:rust-edition-matrix:
         - .gitlab/ci/verify-rust.yml
   parallel:
     matrix:
-      - RUST_EDITION: ["2015", "2018", "2021", "2024"]
+      - RUST_EDITION: ['2015', '2018', '2021', '2024']
   before_script:
     - rustup component add rustfmt clippy
   script:
@@ -29,7 +29,7 @@ verify:rust-edition-matrix:
 
 verify:rust-clippy-floor:
   stage: build
-  image: "rust:1.97-slim"
+  image: 'rust:1.97-slim'
   needs: []
   interruptible: true
   rules:
@@ -54,7 +54,7 @@ verify:rust-clippy-floor:
 
 verify:rust-pr-exec:
   stage: build
-  image: "rust:1.97-slim"
+  image: 'rust:1.97-slim'
   needs:
     - job: fmt:prepare-pusher
       artifacts: true
@@ -65,6 +65,7 @@ verify:rust-pr-exec:
         - templates/lang-rust.yml
         - fixtures/rust-canary/**/*
         - .gitlab/ci/verify-rust.yml
+        - tools/ci/**/*
   script:
     - ./pr-exec lint-rust --dir fixtures/rust-canary --clippy-args "-- -D warnings"
     - ./pr-exec build-rust --dir fixtures/rust-canary

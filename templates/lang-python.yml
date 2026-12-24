@@ -69,8 +69,12 @@ test:python:
       changes: $[[ inputs.python_globs ]]
     - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
     - if: '$CI_COMMIT_TAG'
+  variables:
+    PYTHON_TEST_CMD:
+      value: '$[[ inputs.python_test_cmd ]]'
+      expand: false
   script:
     - >-
       ./pr-exec test-python
       --package-manager "$[[ inputs.package_manager ]]"
-      --test-cmd "$[[ inputs.python_test_cmd ]]"
+      --test-cmd "$PYTHON_TEST_CMD"
