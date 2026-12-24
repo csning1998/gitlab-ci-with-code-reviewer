@@ -49,9 +49,10 @@ avoid inheriting the repository root configuration. The `verify:python-pr-exec` 
 exercises the `pip` and `uv` package manager paths through `pr-exec lint-python` and
 `pr-exec test-python`.
 
-The `fixtures/python-negative/lint_violation.py` file contains an unused `os` import
-(`F401`) for `ruff check`. The `fixtures/python-negative/format_violation.py` file
-contains unformatted spacing and single quoted strings for `ruff format --check`.
+The `fixtures/python-negative/lint_violation.py` file contains an unbreakable string
+literal exceeding line length (`E501`) for `ruff check`. The
+`fixtures/python-negative/format_violation.py` file contains unformatted spacing and
+single quoted strings for `ruff format --check`.
 
 ### Item F. typescript-canary
 
