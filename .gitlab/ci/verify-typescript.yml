@@ -82,3 +82,33 @@ verify:typescript-react:
         echo "tsc exited 0 on type_violation.tsx"
         exit 1
       fi
+
+verify:typescript-angular:
+  stage: build
+  image: 'oven/bun:1-alpine'
+  needs:
+    - job: fmt:prepare-pusher
+      artifacts: true
+  interruptible: true
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+      changes:
+        - templates/lang-typescript.yml
+        - fixtures/typescript-angular-canary/**/*
+        - .gitlab/ci/verify-typescript.yml
+        - tools/ci/**/*
+  script:
+    - >-
+      ./pr-exec lint-typescript
+      --repo fixtures/typescript-angular-canary
+      --dir .
+      --tool ngc
+      --tsconfigs tsconfig.app.json,tsconfig.spec.json
+    - cd fixtures/typescript-angular-canary
+    - |
+      set -eu
+      bunx prettier --check .
+      if ./node_modules/.bin/ngc -p negative/tsconfig.json --noEmit; then
+        echo "ngc exited 0 on template_violation.component.ts"
+        exit 1
+      fi
