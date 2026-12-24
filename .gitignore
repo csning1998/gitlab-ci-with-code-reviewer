@@ -45,5 +45,9 @@ obj/
 
 ## Fixture build output
 fixtures/c-canary/bin/
+node_modules/
+__pycache__/
+.pytest_cache/
+*.egg-info/
 note.md
 stdout.txt

@@ -1,0 +1,60 @@
+---
+verify:python-tooling:
+  stage: build
+  image: 'python:3.11-alpine'
+  needs: []
+  interruptible: true
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+      changes:
+        - templates/lang-python.yml
+        - fixtures/python-canary/**/*
+        - fixtures/python-negative/**/*
+        - .gitlab/ci/verify-python.yml
+        - pyproject.toml
+  before_script:
+    - pip install --no-cache-dir ruff
+  script:
+    - |
+      set -eu
+      ruff check fixtures/python-canary
+      ruff format --check fixtures/python-canary
+      if ruff check fixtures/python-negative/lint_violation.py; then
+        echo "ruff check exited 0 on lint_violation.py"
+        exit 1
+      fi
+      if ruff format --check fixtures/python-negative/format_violation.py; then
+        echo "ruff format exited 0 on format_violation.py"
+        exit 1
+      fi
+
+verify:python-pr-exec:
+  stage: build
+  image: '$PYTHON_VERIFY_IMAGE'
+  needs:
+    - job: fmt:prepare-pusher
+      artifacts: true
+  interruptible: true
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+      changes:
+        - templates/lang-python.yml
+        - fixtures/python-canary/**/*
+        - .gitlab/ci/verify-python.yml
+        - tools/ci/**/*
+  parallel:
+    matrix:
+      - PYTHON_PACKAGE_MANAGER: 'pip'
+        PYTHON_VERIFY_IMAGE: 'python:3.11-alpine'
+      - PYTHON_PACKAGE_MANAGER: 'uv'
+        PYTHON_VERIFY_IMAGE: 'ghcr.io/astral-sh/uv:python3.11-alpine'
+  script:
+    - >-
+      ./pr-exec lint-python
+      --repo fixtures/python-canary
+      --package-manager "$PYTHON_PACKAGE_MANAGER"
+    - >-
+      ./pr-exec test-python
+      --repo fixtures/python-canary
+      --package-manager "$PYTHON_PACKAGE_MANAGER"
+      --test-cmd "pytest -q"

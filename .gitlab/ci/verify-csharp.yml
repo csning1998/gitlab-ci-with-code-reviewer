@@ -187,7 +187,7 @@ verify:csharp-tooling:
       test "$output" = "canary"
       cd ../csharp-negative
       if dotnet format Canary.csproj --verify-no-changes --severity warn; then
-        echo "dotnet format reported no finding against misformatted input"
+        echo "dotnet format exited 0 on csharp-negative/Canary.csproj"
         exit 1
       fi
 

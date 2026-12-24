@@ -1,0 +1,7 @@
+{
+    "name": "@canary/backend",
+    "private": true,
+    "scripts": {
+        "test": "bun test"
+    }
+}

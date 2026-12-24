@@ -1,0 +1,54 @@
+---
+verify:typescript-pr-exec:
+  stage: build
+  image: 'oven/bun:1-alpine'
+  needs:
+    - job: fmt:prepare-pusher
+      artifacts: true
+  interruptible: true
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+      changes:
+        - templates/lang-typescript.yml
+        - fixtures/typescript-canary/**/*
+        - .gitlab/ci/verify-typescript.yml
+        - tools/ci/**/*
+  script:
+    - >-
+      ./pr-exec lint-typescript
+      --repo fixtures/typescript-canary
+      --target frontend
+      --dir frontend
+    - >-
+      ./pr-exec lint-typescript
+      --repo fixtures/typescript-canary
+      --target backend
+      --dir backend
+    - ./pr-exec test-typescript --repo fixtures/typescript-canary
+
+verify:typescript-negative:
+  stage: build
+  image: 'oven/bun:1-alpine'
+  needs: []
+  interruptible: true
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+      changes:
+        - templates/lang-typescript.yml
+        - fixtures/typescript-canary/**/*
+        - fixtures/typescript-negative/**/*
+        - .gitlab/ci/verify-typescript.yml
+  script:
+    - cd fixtures/typescript-canary
+    - |
+      set -eu
+      bun install --frozen-lockfile
+      bunx prettier --check .
+      if ./node_modules/.bin/tsc -p ../typescript-negative/tsconfig.json --noEmit; then
+        echo "tsc exited 0 on type_violation.ts"
+        exit 1
+      fi
+      if ./node_modules/.bin/prettier --ignore-path /dev/null --check ../typescript-negative/format_violation.ts; then
+        echo "prettier exited 0 on format_violation.ts"
+        exit 1
+      fi
