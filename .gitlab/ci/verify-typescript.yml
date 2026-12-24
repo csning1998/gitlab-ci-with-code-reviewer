@@ -44,11 +44,77 @@ verify:typescript-negative:
       set -eu
       bun install --frozen-lockfile
       bunx prettier --check .
-      if ./node_modules/.bin/tsc -p ../typescript-negative/tsconfig.json --noEmit; then
+      if output=$(./node_modules/.bin/tsc -p ../typescript-negative/tsconfig.json --noEmit 2>&1); then
         echo "tsc exited 0 on type_violation.ts"
         exit 1
       fi
+      printf '%s\n' "$output"
+      printf '%s\n' "$output" | grep -q 'TS2322'
       if ./node_modules/.bin/prettier --ignore-path /dev/null --check ../typescript-negative/format_violation.ts; then
         echo "prettier exited 0 on format_violation.ts"
         exit 1
       fi
+
+verify:typescript-react:
+  stage: build
+  image: 'oven/bun:1-alpine'
+  needs:
+    - job: fmt:prepare-pusher
+      artifacts: true
+  interruptible: true
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+      changes:
+        - templates/lang-typescript.yml
+        - fixtures/typescript-react-canary/**/*
+        - .gitlab/ci/verify-typescript.yml
+        - tools/ci/**/*
+  script:
+    - >-
+      ./pr-exec lint-typescript
+      --repo fixtures/typescript-react-canary
+      --dir .
+      --tool tsc
+      --tsconfigs tsconfig.app.json
+    - cd fixtures/typescript-react-canary
+    - |
+      set -eu
+      bunx prettier --check .
+      if output=$(./node_modules/.bin/tsc -p negative/tsconfig.json --noEmit 2>&1); then
+        echo "tsc exited 0 on type_violation.tsx"
+        exit 1
+      fi
+      printf '%s\n' "$output"
+      printf '%s\n' "$output" | grep -q 'TS2322'
+
+verify:typescript-angular:
+  stage: build
+  image: 'oven/bun:1-alpine'
+  needs:
+    - job: fmt:prepare-pusher
+      artifacts: true
+  interruptible: true
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+      changes:
+        - templates/lang-typescript.yml
+        - fixtures/typescript-angular-canary/**/*
+        - .gitlab/ci/verify-typescript.yml
+        - tools/ci/**/*
+  script:
+    - >-
+      ./pr-exec lint-typescript
+      --repo fixtures/typescript-angular-canary
+      --dir .
+      --tool ngc
+      --tsconfigs tsconfig.app.json,tsconfig.spec.json
+    - cd fixtures/typescript-angular-canary
+    - |
+      set -eu
+      bunx prettier --check .
+      if output=$(./node_modules/.bin/ngc -p negative/tsconfig.json --noEmit 2>&1); then
+        echo "ngc exited 0 on template_violation.component.ts"
+        exit 1
+      fi
+      printf '%s\n' "$output"
+      printf '%s\n' "$output" | grep -q 'TS2339'

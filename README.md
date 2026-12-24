@@ -362,7 +362,7 @@ Complementary language templates enforce format checking, linting, building, and
 
 - **`lang-go`**: Go formatting (`gofmt`), linting (`golangci-lint`), and unit testing (`gotestsum` with JUnit XML report integration).
 - **`lang-python`**: Formatting (`black`, `isort`), linting (`flake8`, `mypy`), and testing (`pytest`).
-- **`lang-typescript`**: Frontend and backend linting (`eslint`, `tsc`) and test execution.
+- **`lang-typescript`**: Prettier formatting, frontend type checking (`vue-tsc`, `tsc` for modern React on a best-effort basis, or `ngc` for Angular 21+ via `frontend_tool` and optional comma-separated `frontend_tsconfigs` for solution-style `tsconfig.json`), backend type checking (`tsc`), and workspace test execution.
 - **`lang-c-cpp`**: Clang-format and C/C++ compilation verification.
 - **`lang-jvm`**: Maven / Gradle lifecycle execution for Java, Kotlin, and Groovy.
 - **`lang-csharp`**: .NET build and format verification.
