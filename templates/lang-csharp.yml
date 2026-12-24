@@ -39,37 +39,46 @@ fmt:csharp:
     - job: fmt:prepare-pusher
       artifacts: true
   script:
-    - (cd "$[[ inputs.csharp_dir ]]" && dotnet format)
-    - |
-      ./fmt-commit-pusher --message "style: dotnet format" \
-        --remote-url "https://${CI_SERVER_HOST}/${CI_PROJECT_PATH}.git"
+    - >-
+      ./pr-exec fmt-csharp
+      --dir "$[[ inputs.csharp_dir ]]"
+      --remote-url "https://${CI_SERVER_HOST}/${CI_PROJECT_PATH}.git"
 
 lint:csharp:
   extends: .csharp-base
   stage: lint
   needs:
+    - job: fmt:prepare-pusher
+      artifacts: true
     - job: fmt:csharp
       optional: true
   script:
-    - cd "$[[ inputs.csharp_dir ]]"
-    - dotnet format --verify-no-changes --severity warn
+    - ./pr-exec lint-csharp --dir "$[[ inputs.csharp_dir ]]"
 
 build:csharp:
   extends: .csharp-base
   stage: build
   needs:
+    - job: fmt:prepare-pusher
+      artifacts: true
     - job: fmt:csharp
       optional: true
   script:
-    - cd "$[[ inputs.csharp_dir ]]"
-    - dotnet build --configuration "$[[ inputs.dotnet_configuration ]]"
+    - >-
+      ./pr-exec build-csharp
+      --dir "$[[ inputs.csharp_dir ]]"
+      --configuration "$[[ inputs.dotnet_configuration ]]"
 
 test:csharp:
   extends: .csharp-base
   stage: test
   needs:
+    - job: fmt:prepare-pusher
+      artifacts: true
     - job: build:csharp
       optional: true
   script:
-    - cd "$[[ inputs.csharp_dir ]]"
-    - dotnet test --configuration "$[[ inputs.dotnet_configuration ]]"
+    - >-
+      ./pr-exec test-csharp
+      --dir "$[[ inputs.csharp_dir ]]"
+      --configuration "$[[ inputs.dotnet_configuration ]]"

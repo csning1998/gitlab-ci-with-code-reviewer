@@ -13,10 +13,15 @@ import (
 )
 
 const (
-	flagRepo      = "repo"
-	flagRepoDesc  = "path to git repository"
-	flagCommitTag = "commit-tag"
-	envCommitTag  = "CI_COMMIT_TAG"
+	flagRepo             = "repo"
+	flagRepoDesc         = "path to git repository"
+	flagCommitTag        = "commit-tag"
+	envCommitTag         = "CI_COMMIT_TAG"
+	flagSourceBranch     = "source-branch"
+	flagSourceBranchDesc = "MR source branch for fmt push"
+	flagRemoteURL        = "remote-url"
+	flagRemoteURLDesc    = "git remote URL for fmt push"
+	flagDir              = "dir"
 )
 
 func runSubcommand(ctx context.Context, args []string, stdout, stderr io.Writer) int {
@@ -42,6 +47,18 @@ func runSubcommand(ctx context.Context, args []string, stdout, stderr io.Writer)
 		return runIaCStep(ctx, sub, rest, stdout, stderr)
 	case "package-tf-module":
 		return runPackageTerraformModule(ctx, rest, stdout, stderr)
+	case "fmt-c-cpp", "lint-c-cpp", "build-c-cpp":
+		return runCCppStep(ctx, sub, rest, stdout, stderr)
+	case "fmt-jvm", "lint-jvm", "build-jvm", "test-jvm":
+		return runJVMStep(ctx, sub, rest, stdout, stderr)
+	case "fmt-rust", "lint-rust", "build-rust", "test-rust":
+		return runRustStep(ctx, sub, rest, stdout, stderr)
+	case "fmt-python", "lint-python", "test-python":
+		return runPythonStep(ctx, sub, rest, stdout, stderr)
+	case "fmt-csharp", "lint-csharp", "build-csharp", "test-csharp":
+		return runCSharpStep(ctx, sub, rest, stdout, stderr)
+	case "fmt-typescript", "lint-typescript", "test-typescript":
+		return runTypeScriptStep(ctx, sub, rest, stdout, stderr)
 	default:
 		_, _ = fmt.Fprintf(stderr, "Error: unknown subcommand %q\n", sub)
 		return 1
@@ -162,8 +179,8 @@ func runGoStep(ctx context.Context, sub string, args []string, stdout, stderr io
 	goDir := fs.String("go-dir", "tools/ci", "Go module directory relative to repo")
 	fmtPath := fs.String("fmt-path", "./tools", "path passed to gofmt -w")
 	golangciConfig := fs.String("golangci-config", "../../.gitlab/golangci.yml", "golangci-lint config path relative to go-dir")
-	sourceBranch := fs.String("source-branch", "", "MR source branch for fmt push")
-	remoteURL := fs.String("remote-url", "", "git remote URL for fmt push")
+	sourceBranch := fs.String(flagSourceBranch, "", flagSourceBranchDesc)
+	remoteURL := fs.String(flagRemoteURL, "", flagRemoteURLDesc)
 	if err := fs.Parse(args); err != nil {
 		return 1
 	}
@@ -189,12 +206,12 @@ func runGoStep(ctx context.Context, sub string, args []string, stdout, stderr io
 func runIaCStep(ctx context.Context, sub string, args []string, stdout, stderr io.Writer) int {
 	fs := newFlagSet(sub, stderr)
 	repoPath := fs.String(flagRepo, ".", flagRepoDesc)
-	dir := fs.String("dir", "", "target IaC directory")
+	dir := fs.String(flagDir, "", "target IaC directory")
 	configPath := fs.String("config-path", "", "fallback ansible.cfg path relative to repo")
 	lintConfigPath := fs.String("lint-config-path", "", "optional ansible-lint config path")
 	checkovSkip := fs.String("checkov-skip", "", "comma-separated Checkov skip IDs")
-	sourceBranch := fs.String("source-branch", "", "MR source branch for fmt push")
-	remoteURL := fs.String("remote-url", "", "git remote URL for fmt push")
+	sourceBranch := fs.String(flagSourceBranch, "", flagSourceBranchDesc)
+	remoteURL := fs.String(flagRemoteURL, "", flagRemoteURLDesc)
 	if err := fs.Parse(args); err != nil {
 		return 1
 	}
@@ -253,6 +270,175 @@ func runPackageTerraformModule(ctx context.Context, args []string, stdout, stder
 	}
 	_, _ = fmt.Fprintf(stdout, "Packaged %s\n", tarPath)
 	return 0
+}
+
+func runCCppStep(ctx context.Context, sub string, args []string, stdout, stderr io.Writer) int {
+	fs := newFlagSet(sub, stderr)
+	repoPath := fs.String(flagRepo, ".", flagRepoDesc)
+	dir := fs.String(flagDir, ".", "directory containing Makefile relative to repo")
+	target := fs.String("target", "all", "make target executed by build-c-cpp")
+	style := fs.String("clang-format-style", "file", "value passed to clang-format --style")
+	sourceBranch := fs.String(flagSourceBranch, "", flagSourceBranchDesc)
+	remoteURL := fs.String(flagRemoteURL, "", flagRemoteURLDesc)
+	if err := fs.Parse(args); err != nil {
+		return 1
+	}
+	opts := prexec.CCppStepOptions{
+		RepoPath:         *repoPath,
+		Dir:              *dir,
+		BuildTarget:      *target,
+		ClangFormatStyle: *style,
+		SourceBranch:     *sourceBranch,
+		RemoteURL:        *remoteURL,
+		Stdout:           stdout,
+		Stderr:           stderr,
+	}
+	runners := map[string]func(context.Context, prexec.CCppStepOptions) error{
+		"fmt-c-cpp":   prexec.RunFmtCCpp,
+		"lint-c-cpp":  prexec.RunLintCCpp,
+		"build-c-cpp": prexec.RunBuildCCpp,
+	}
+	return reportResult(runners[sub](ctx, opts), stderr)
+}
+
+func runJVMStep(ctx context.Context, sub string, args []string, stdout, stderr io.Writer) int {
+	fs := newFlagSet(sub, stderr)
+	repoPath := fs.String(flagRepo, ".", flagRepoDesc)
+	dir := fs.String(flagDir, ".", "directory containing pom.xml or build.gradle relative to repo")
+	buildTool := fs.String("build-tool", "maven", "JVM build tool: maven or gradle")
+	cmd := fs.String("cmd", "", "shell command executed by fmt-jvm or lint-jvm")
+	sourceBranch := fs.String(flagSourceBranch, "", flagSourceBranchDesc)
+	remoteURL := fs.String(flagRemoteURL, "", flagRemoteURLDesc)
+	if err := fs.Parse(args); err != nil {
+		return 1
+	}
+	opts := prexec.JVMStepOptions{
+		RepoPath:     *repoPath,
+		Dir:          *dir,
+		BuildTool:    *buildTool,
+		Cmd:          *cmd,
+		SourceBranch: *sourceBranch,
+		RemoteURL:    *remoteURL,
+		Stdout:       stdout,
+		Stderr:       stderr,
+	}
+	runners := map[string]func(context.Context, prexec.JVMStepOptions) error{
+		"fmt-jvm":   prexec.RunFmtJVM,
+		"lint-jvm":  prexec.RunLintJVM,
+		"build-jvm": prexec.RunBuildJVM,
+		"test-jvm":  prexec.RunTestJVM,
+	}
+	return reportResult(runners[sub](ctx, opts), stderr)
+}
+
+func runRustStep(ctx context.Context, sub string, args []string, stdout, stderr io.Writer) int {
+	fs := newFlagSet(sub, stderr)
+	repoPath := fs.String(flagRepo, ".", flagRepoDesc)
+	dir := fs.String(flagDir, ".", "directory containing Cargo.toml relative to repo")
+	clippyArgs := fs.String("clippy-args", "-- -D warnings", "additional arguments appended to cargo clippy --all-targets")
+	sourceBranch := fs.String(flagSourceBranch, "", flagSourceBranchDesc)
+	remoteURL := fs.String(flagRemoteURL, "", flagRemoteURLDesc)
+	if err := fs.Parse(args); err != nil {
+		return 1
+	}
+	opts := prexec.RustStepOptions{
+		RepoPath:     *repoPath,
+		Dir:          *dir,
+		ClippyArgs:   *clippyArgs,
+		SourceBranch: *sourceBranch,
+		RemoteURL:    *remoteURL,
+		Stdout:       stdout,
+		Stderr:       stderr,
+	}
+	runners := map[string]func(context.Context, prexec.RustStepOptions) error{
+		"fmt-rust":   prexec.RunFmtRust,
+		"lint-rust":  prexec.RunLintRust,
+		"build-rust": prexec.RunBuildRust,
+		"test-rust":  prexec.RunTestRust,
+	}
+	return reportResult(runners[sub](ctx, opts), stderr)
+}
+
+func runPythonStep(ctx context.Context, sub string, args []string, stdout, stderr io.Writer) int {
+	fs := newFlagSet(sub, stderr)
+	repoPath := fs.String(flagRepo, ".", flagRepoDesc)
+	pkgMgr := fs.String("package-manager", "pip", "Python package manager: pip or uv")
+	testCmd := fs.String("test-cmd", "pytest", "shell command executed by test-python")
+	sourceBranch := fs.String(flagSourceBranch, "", flagSourceBranchDesc)
+	remoteURL := fs.String(flagRemoteURL, "", flagRemoteURLDesc)
+	if err := fs.Parse(args); err != nil {
+		return 1
+	}
+	opts := prexec.PythonStepOptions{
+		RepoPath:       *repoPath,
+		PackageManager: *pkgMgr,
+		TestCmd:        *testCmd,
+		SourceBranch:   *sourceBranch,
+		RemoteURL:      *remoteURL,
+		Stdout:         stdout,
+		Stderr:         stderr,
+	}
+	runners := map[string]func(context.Context, prexec.PythonStepOptions) error{
+		"fmt-python":  prexec.RunFmtPython,
+		"lint-python": prexec.RunLintPython,
+		"test-python": prexec.RunTestPython,
+	}
+	return reportResult(runners[sub](ctx, opts), stderr)
+}
+
+func runCSharpStep(ctx context.Context, sub string, args []string, stdout, stderr io.Writer) int {
+	fs := newFlagSet(sub, stderr)
+	repoPath := fs.String(flagRepo, ".", flagRepoDesc)
+	dir := fs.String(flagDir, ".", "directory containing solution or project relative to repo")
+	cfg := fs.String("configuration", "Release", "configuration passed to dotnet build and dotnet test")
+	sourceBranch := fs.String(flagSourceBranch, "", flagSourceBranchDesc)
+	remoteURL := fs.String(flagRemoteURL, "", flagRemoteURLDesc)
+	if err := fs.Parse(args); err != nil {
+		return 1
+	}
+	opts := prexec.CSharpStepOptions{
+		RepoPath:      *repoPath,
+		Dir:           *dir,
+		Configuration: *cfg,
+		SourceBranch:  *sourceBranch,
+		RemoteURL:     *remoteURL,
+		Stdout:        stdout,
+		Stderr:        stderr,
+	}
+	runners := map[string]func(context.Context, prexec.CSharpStepOptions) error{
+		"fmt-csharp":   prexec.RunFmtCSharp,
+		"lint-csharp":  prexec.RunLintCSharp,
+		"build-csharp": prexec.RunBuildCSharp,
+		"test-csharp":  prexec.RunTestCSharp,
+	}
+	return reportResult(runners[sub](ctx, opts), stderr)
+}
+
+func runTypeScriptStep(ctx context.Context, sub string, args []string, stdout, stderr io.Writer) int {
+	fs := newFlagSet(sub, stderr)
+	repoPath := fs.String(flagRepo, ".", flagRepoDesc)
+	dir := fs.String(flagDir, ".", "directory containing package.json relative to repo")
+	target := fs.String("target", "", "TypeScript lint target: frontend or backend")
+	sourceBranch := fs.String(flagSourceBranch, "", flagSourceBranchDesc)
+	remoteURL := fs.String(flagRemoteURL, "", flagRemoteURLDesc)
+	if err := fs.Parse(args); err != nil {
+		return 1
+	}
+	opts := prexec.TypeScriptStepOptions{
+		RepoPath:     *repoPath,
+		Dir:          *dir,
+		Target:       *target,
+		SourceBranch: *sourceBranch,
+		RemoteURL:    *remoteURL,
+		Stdout:       stdout,
+		Stderr:       stderr,
+	}
+	runners := map[string]func(context.Context, prexec.TypeScriptStepOptions) error{
+		"fmt-typescript":  prexec.RunFmtTypeScript,
+		"lint-typescript": prexec.RunLintTypeScript,
+		"test-typescript": prexec.RunTestTypeScript,
+	}
+	return reportResult(runners[sub](ctx, opts), stderr)
 }
 
 func newFlagSet(name string, stderr io.Writer) *flag.FlagSet {

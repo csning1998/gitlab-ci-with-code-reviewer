@@ -51,11 +51,13 @@ verify:cpp-std-matrix:
 verify:c-cpp-make:
   extends: .c-cpp-verify
   image: "gcc:12"
+  needs:
+    - job: fmt:prepare-pusher
+      artifacts: true
   script:
-    - cd fixtures/c-canary
-    - make all
-    - test "$(./bin/canary)" = "canary"
-    - test "$(./bin/canary_cpp)" = "canary"
+    - ./pr-exec build-c-cpp --dir fixtures/c-canary --target all
+    - test "$(./fixtures/c-canary/bin/canary)" = "canary"
+    - test "$(./fixtures/c-canary/bin/canary_cpp)" = "canary"
 
 verify:c-cpp-tooling:
   extends: .c-cpp-verify
