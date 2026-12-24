@@ -10,7 +10,16 @@ spec:
       description: 'rules:changes globs gating the fmt, type check, and test jobs.'
     frontend_dir:
       default: 'frontend'
-      description: 'Vue/frontend directory; checked with vue-tsc.'
+      description: 'Frontend directory (Vue, React, or Angular 21+).'
+    frontend_tool:
+      default: 'vue-tsc'
+      options: ['vue-tsc', 'tsc', 'ngc']
+      description: 'Type checker for frontend_dir: vue-tsc, tsc (React), or ngc (Angular 21+).'
+    frontend_tsconfigs:
+      default: ''
+      description: >-
+        Comma-separated tsconfig paths relative to frontend_dir for solution-style
+        configs (for example, tsconfig.app.json,tsconfig.spec.json).
     backend_dir:
       default: 'backend'
       description: 'Backend directory; checked with tsc --noEmit.'
@@ -73,6 +82,8 @@ lint:typescript-frontend:
       ./pr-exec lint-typescript
       --target frontend
       --dir "$[[ inputs.frontend_dir ]]"
+      --tool "$[[ inputs.frontend_tool ]]"
+      --tsconfigs "$[[ inputs.frontend_tsconfigs ]]"
 
 lint:typescript-backend:
   stage: lint
