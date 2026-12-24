@@ -120,6 +120,56 @@ func TestRunLintAndTestTypeScript(t *testing.T) {
 	}
 }
 
+func TestRunLintTypeScript_ToolSelection(t *testing.T) {
+	repoDir := t.TempDir()
+	const (
+		frontendDir = "frontend"
+		backendDir  = "backend"
+		installCmd  = "install"
+		noEmitFlag  = "--noEmit"
+	)
+
+	tests := []struct {
+		name      string
+		dir       string
+		target    string
+		tool      string
+		wantTool  string
+		wantError string
+	}{
+		{name: "explicit vue-tsc overrides backend target", dir: frontendDir, target: backendDir, tool: "vue-tsc", wantTool: "vue-tsc"},
+		{name: "explicit tsc overrides frontend target", dir: frontendDir, target: frontendDir, tool: "tsc", wantTool: "tsc"},
+		{name: "explicit ngc works without target", dir: frontendDir, tool: "ngc", wantTool: "ngc"},
+		{name: "explicit tool is trimmed and lowercased", dir: frontendDir, tool: "  NGC  ", wantTool: "ngc"},
+		{name: "explicit unsupported tool returns error", dir: frontendDir, target: frontendDir, tool: "eslint", wantError: "unsupported tool"},
+		{name: "empty tool falls back to frontend target", dir: frontendDir, target: frontendDir, wantTool: "vue-tsc"},
+		{name: "whitespace tool falls back to backend target", dir: backendDir, target: backendDir, tool: "   ", wantTool: "tsc"},
+		{name: "empty tool with unsupported target returns error", dir: "mobile", target: "mobile", wantError: "unsupported target"},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			var calls []recordedCall
+			err := RunLintTypeScript(context.Background(), TypeScriptStepOptions{
+				RepoPath: repoDir,
+				Dir:      tc.dir,
+				Target:   tc.target,
+				Tool:     tc.tool,
+				Exec:     newExecRecorder(&calls),
+			})
+			var wantCalls []recordedCall
+			if tc.wantTool != "" {
+				workDir := filepath.Join(repoDir, tc.dir)
+				wantCalls = []recordedCall{
+					{dir: workDir, name: "bun", args: []string{installCmd}},
+					{dir: workDir, name: "bunx", args: []string{tc.wantTool, noEmitFlag}},
+				}
+			}
+			assertFmtCCppResult(t, err, tc.wantError, calls, wantCalls)
+		})
+	}
+}
+
 func TestTypeScriptSteps_PropagatesExecErrors(t *testing.T) {
 	opts := TypeScriptStepOptions{
 		RepoPath: t.TempDir(),

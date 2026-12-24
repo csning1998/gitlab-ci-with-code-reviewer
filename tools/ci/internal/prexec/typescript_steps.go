@@ -17,6 +17,7 @@ const (
 	tsTargetBackend  = "backend"
 	tsVueTscTool     = "vue-tsc"
 	tsTscTool        = "tsc"
+	tsNgcTool        = "ngc"
 	tsNoEmitFlag     = "--noEmit"
 	tsFrozenLockFlag = "--frozen-lockfile"
 )
@@ -26,6 +27,7 @@ type TypeScriptStepOptions struct {
 	RepoPath     string
 	Dir          string
 	Target       string
+	Tool         string
 	SourceBranch string
 	RemoteURL    string
 	Stdout       io.Writer
@@ -48,9 +50,9 @@ func RunFmtTypeScript(ctx context.Context, opts TypeScriptStepOptions) error {
 	return pushFormattingIfConfigured(repoPath, tsFmtCommitMsg, opts.SourceBranch, opts.RemoteURL, stdout, opts.Push)
 }
 
-// RunLintTypeScript installs dependencies and runs vue-tsc or tsc inside Dir based on Target.
+// RunLintTypeScript installs dependencies and runs the resolved TypeScript checker inside Dir.
 func RunLintTypeScript(ctx context.Context, opts TypeScriptStepOptions) error {
-	tool, err := resolveTypeScriptLintTool(opts.Target)
+	tool, err := resolveTypeScriptLintTool(opts.Target, opts.Tool)
 	if err != nil {
 		return err
 	}
@@ -74,7 +76,15 @@ func RunTestTypeScript(ctx context.Context, opts TypeScriptStepOptions) error {
 	return execFn(ctx, repoPath, nil, stdout, stderr, tsBunCmd, "run", "--filter", "*", "test")
 }
 
-func resolveTypeScriptLintTool(target string) (string, error) {
+func resolveTypeScriptLintTool(target, tool string) (string, error) {
+	if normalized := strings.ToLower(strings.TrimSpace(tool)); normalized != "" {
+		switch normalized {
+		case tsVueTscTool, tsTscTool, tsNgcTool:
+			return normalized, nil
+		default:
+			return "", fmt.Errorf("unsupported tool %q: expected vue-tsc, tsc, or ngc", tool)
+		}
+	}
 	switch strings.ToLower(strings.TrimSpace(target)) {
 	case tsTargetFrontend:
 		return tsVueTscTool, nil
