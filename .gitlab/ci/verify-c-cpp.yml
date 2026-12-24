@@ -54,6 +54,13 @@ verify:c-cpp-make:
   needs:
     - job: fmt:prepare-pusher
       artifacts: true
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+      changes:
+        - templates/lang-c-cpp.yml
+        - fixtures/c-canary/**/*
+        - .gitlab/ci/verify-c-cpp.yml
+        - tools/ci/**/*
   script:
     - ./pr-exec build-c-cpp --dir fixtures/c-canary --target all
     - test "$(./fixtures/c-canary/bin/canary)" = "canary"
@@ -79,7 +86,7 @@ verify:c-cpp-tooling:
       clang-format --style=file --dry-run --Werror src/canary.c src/canary.cpp
       cd negative
       if cpplint style_violation.c; then
-        echo "cpplint reported no finding against a file carrying three known violations"
+        echo "cpplint exited 0 on style_violation.c"
         exit 1
       fi
       if clang-format --style=file --dry-run --Werror format_violation.c; then
