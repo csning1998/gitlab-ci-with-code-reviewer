@@ -90,6 +90,6 @@ verify:c-cpp-tooling:
         exit 1
       fi
       if clang-format --style=file --dry-run --Werror format_violation.c; then
-        echo "clang-format reported no finding against misformatted input"
+        echo "clang-format exited 0 on format_violation.c"
         exit 1
       fi

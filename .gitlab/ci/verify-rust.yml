@@ -46,7 +46,7 @@ verify:rust-clippy-floor:
       set -eu
       if log=$(cargo clippy --all-targets -- -D warnings 2>&1); then
         echo "$log"
-        echo "clippy reported no finding against a known clone_on_copy violation"
+        echo "clippy exited 0 on rust-negative"
         exit 1
       fi
       echo "$log"

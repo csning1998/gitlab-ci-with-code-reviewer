@@ -10,7 +10,7 @@ stages:
   - release
 
 include:
-  # reviewer_image references the :edge tag image built by this pipeline to support pre-merge self-review.
+  # Uses :edge built in this pipeline for pre-merge review.
   - local: templates/core.yml
     inputs:
       reviewer_image: "registry.gitlab.com/csning1998-lab/gitlab-ci-with-code-reviewer/reviewer:edge"
@@ -49,9 +49,10 @@ include:
   - local: .gitlab/ci/verify-c-cpp.yml
   - local: .gitlab/ci/verify-csharp.yml
   - local: .gitlab/ci/verify-rust.yml
+  - local: .gitlab/ci/verify-python.yml
+  - local: .gitlab/ci/verify-typescript.yml
 
-# Merge request events publish to the :edge container tag, whereas semver git tags produce versioned release images.
-# Runs in stage format to let same-stage fmt:prepare-pusher wait for the updated :edge image.
+# Placed in stage format to let fmt:prepare-pusher wait for the updated :edge image.
 build:reviewer-image:
   stage: format
   image: quay.io/buildah/stable:v1.43.0
