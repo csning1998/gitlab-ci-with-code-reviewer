@@ -419,6 +419,8 @@ func runTypeScriptStep(ctx context.Context, sub string, args []string, stdout, s
 	repoPath := fs.String(flagRepo, ".", flagRepoDesc)
 	dir := fs.String(flagDir, ".", "directory containing package.json relative to repo")
 	target := fs.String("target", "", "TypeScript lint target: frontend or backend")
+	tool := fs.String("tool", "", "TypeScript lint tool: vue-tsc, tsc, or ngc")
+	tsConfigsCSV := fs.String("tsconfigs", "", "comma-separated tsconfig paths relative to dir")
 	sourceBranch := fs.String(flagSourceBranch, "", flagSourceBranchDesc)
 	remoteURL := fs.String(flagRemoteURL, "", flagRemoteURLDesc)
 	if err := fs.Parse(args); err != nil {
@@ -428,6 +430,8 @@ func runTypeScriptStep(ctx context.Context, sub string, args []string, stdout, s
 		RepoPath:     *repoPath,
 		Dir:          *dir,
 		Target:       *target,
+		Tool:         *tool,
+		TSConfigs:    splitCSV(*tsConfigsCSV),
 		SourceBranch: *sourceBranch,
 		RemoteURL:    *remoteURL,
 		Stdout:       stdout,

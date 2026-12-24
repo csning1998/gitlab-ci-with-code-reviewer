@@ -329,6 +329,8 @@ func TestRunTypeScriptStep_Contract(t *testing.T) {
 		{name: "fmt-typescript fails without bun on PATH", args: []string{"fmt-typescript", "--repo=" + emptyDir}, wantErr: "bun:"},
 		{name: "lint-typescript rejects unsupported target", args: []string{"lint-typescript", "--repo=" + emptyDir, "--target=mobile"}, wantErr: "unsupported target"},
 		{name: "lint-typescript rejects missing target", args: []string{"lint-typescript", "--repo=" + emptyDir}, wantErr: "unsupported target"},
+		{name: "lint-typescript rejects unsupported tool", args: []string{"lint-typescript", "--repo=" + emptyDir, "--tool=eslint"}, wantErr: "unsupported tool"},
+		{name: "lint-typescript accepts tool and tsconfigs flags", args: []string{"lint-typescript", "--repo=" + emptyDir, "--tool=ngc", "--tsconfigs=tsconfig.app.json,tsconfig.spec.json"}, wantErr: "bun:"},
 		{name: "test-typescript fails without bun on PATH", args: []string{"test-typescript", "--repo=" + emptyDir}, wantErr: "bun:"},
 	})
 }
