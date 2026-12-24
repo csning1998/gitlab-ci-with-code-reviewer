@@ -52,3 +52,33 @@ verify:typescript-negative:
         echo "prettier exited 0 on format_violation.ts"
         exit 1
       fi
+
+verify:typescript-react:
+  stage: build
+  image: 'oven/bun:1-alpine'
+  needs:
+    - job: fmt:prepare-pusher
+      artifacts: true
+  interruptible: true
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+      changes:
+        - templates/lang-typescript.yml
+        - fixtures/typescript-react-canary/**/*
+        - .gitlab/ci/verify-typescript.yml
+        - tools/ci/**/*
+  script:
+    - >-
+      ./pr-exec lint-typescript
+      --repo fixtures/typescript-react-canary
+      --dir .
+      --tool tsc
+      --tsconfigs tsconfig.app.json
+    - cd fixtures/typescript-react-canary
+    - |
+      set -eu
+      bunx prettier --check .
+      if ./node_modules/.bin/tsc -p negative/tsconfig.json --noEmit; then
+        echo "tsc exited 0 on type_violation.tsx"
+        exit 1
+      fi
