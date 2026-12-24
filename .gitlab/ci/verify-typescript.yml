@@ -48,7 +48,7 @@ verify:typescript-negative:
         echo "tsc exited 0 on type_violation.ts"
         exit 1
       fi
-      if ./node_modules/.bin/prettier --check ../typescript-negative/format_violation.ts; then
+      if ./node_modules/.bin/prettier --ignore-path /dev/null --check ../typescript-negative/format_violation.ts; then
         echo "prettier exited 0 on format_violation.ts"
         exit 1
       fi
