@@ -2,6 +2,7 @@ package prexec
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"path/filepath"
@@ -28,6 +29,7 @@ type TypeScriptStepOptions struct {
 	Dir          string
 	Target       string
 	Tool         string
+	TSConfigs    []string
 	SourceBranch string
 	RemoteURL    string
 	Stdout       io.Writer
@@ -51,6 +53,7 @@ func RunFmtTypeScript(ctx context.Context, opts TypeScriptStepOptions) error {
 }
 
 // RunLintTypeScript installs dependencies and runs the resolved TypeScript checker inside Dir.
+// When TSConfigs is non-empty, each trimmed entry runs sequentially with -p and failures are joined.
 func RunLintTypeScript(ctx context.Context, opts TypeScriptStepOptions) error {
 	tool, err := resolveTypeScriptLintTool(opts.Target, opts.Tool)
 	if err != nil {
@@ -62,7 +65,27 @@ func RunLintTypeScript(ctx context.Context, opts TypeScriptStepOptions) error {
 	if err := execFn(ctx, workDir, nil, stdout, stderr, tsBunCmd, tsInstallCmd); err != nil {
 		return err
 	}
-	return execFn(ctx, workDir, nil, stdout, stderr, tsBunxCmd, tool, tsNoEmitFlag)
+	configs := normalizeTSConfigs(opts.TSConfigs)
+	if len(configs) == 0 {
+		return execFn(ctx, workDir, nil, stdout, stderr, tsBunxCmd, tool, tsNoEmitFlag)
+	}
+	var errs []error
+	for _, cfg := range configs {
+		if err := execFn(ctx, workDir, nil, stdout, stderr, tsBunxCmd, tool, "-p", cfg, tsNoEmitFlag); err != nil {
+			errs = append(errs, fmt.Errorf("%s: %w", cfg, err))
+		}
+	}
+	return errors.Join(errs...)
+}
+
+func normalizeTSConfigs(configs []string) []string {
+	var out []string
+	for _, cfg := range configs {
+		if trimmed := strings.TrimSpace(cfg); trimmed != "" {
+			out = append(out, trimmed)
+		}
+	}
+	return out
 }
 
 // RunTestTypeScript installs frozen dependencies and runs workspace tests.
