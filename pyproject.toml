@@ -3,7 +3,7 @@
 target-version = "py311"
 
 # Exclude directories that do not require checking
-exclude = [".git", ".venv", "venv", "__pycache__"]
+exclude = [".git", ".venv", "venv", "__pycache__", "fixtures/python-negative"]
 
 # Limit line length to 80 characters per Google Style Guide
 line-length = 80
@@ -18,8 +18,8 @@ select = ["E", "W", "F", "I", "D"]
 
 # Ignore rules that are not strictly enforced
 ignore = [
-    "D100", # Missing docstring in public module
-    "D104", # Missing docstring in public package
+  "D100", # Missing docstring in public module
+  "D104", # Missing docstring in public package
 ]
 
 [tool.ruff.lint.pydocstyle]
