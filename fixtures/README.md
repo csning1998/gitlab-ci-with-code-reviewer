@@ -103,13 +103,11 @@ patch versions remain unrecorded until the Draft MR pipeline executes
 
 ### Item D. Python and TypeScript Images
 
-| Image                         | Vendor | Observed version                                                                               |
-| ----------------------------- | ------ | ---------------------------------------------------------------------------------------------- |
-| `docker.io/oven/bun:1-alpine` | Oven   | Bun 1.5.0, `@types/bun` 1.5.0, Prettier 3.10.3, TypeScript 5.9.3, Vue 3.5.48, `vue-tsc` 2.2.12 |
-
-Observed tool versions for `python:3.11-alpine` and `ghcr.io/astral-sh/uv:alpine`
-remain unrecorded until the MR pipeline executes `verify:python-tooling` and
-`verify:python-pr-exec`.
+| Image                                     | Vendor | Observed version                                                                               |
+| ----------------------------------------- | ------ | ---------------------------------------------------------------------------------------------- |
+| `docker.io/library/python:3.11-alpine`    | Python | Python 3.11, Ruff 0.17.8, pytest 9.2.0, pydantic 2.14.4                                        |
+| `ghcr.io/astral-sh/uv:python3.11-alpine`  | Astral | Python 3.11.18, Ruff 0.17.8, pytest 9.2.0, pydantic 2.14.4                                     |
+| `docker.io/oven/bun:1-alpine`             | Oven   | Bun 1.5.0, `@types/bun` 1.5.0, Prettier 3.10.3, TypeScript 5.9.3, Vue 3.5.48, `vue-tsc` 2.2.12 |
 
 ## Section 4. Verified Coverage
 
