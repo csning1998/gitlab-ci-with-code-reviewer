@@ -51,12 +51,13 @@ module "workload_identity_federation" {
   }
 }
 
-module "code_reviewer" {
-  source    = "../../modules/provisioner-code-reviewer"
-  providers = { vault = vault.bastion }
+# The removed block drops module.code_reviewer from the state and leaves the reviewer CI variables managed by ./governance of parent-group-governance in place.
+removed {
+  from = module.code_reviewer
 
-  gitlab_project_id    = module.provisioner_gitlab_project.project_id
-  legacy_alias_enabled = true
+  lifecycle {
+    destroy = false
+  }
 }
 
 module "github_mirror" {
