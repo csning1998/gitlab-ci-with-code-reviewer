@@ -1,0 +1,23 @@
+---
+verify:iac-ansible:
+  stage: build
+  image: 'python:3.13-alpine'
+  needs:
+    - job: fmt:prepare-pusher
+      artifacts: true
+  interruptible: true
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+      changes:
+        - templates/iac-ansible.yml
+        - fixtures/ansible-canary/**/*
+        - .gitlab/ci/verify-iac-ansible.yml
+        - tools/ci/**/*
+  before_script:
+    - pip install --no-cache-dir "ansible-core==2.20.5"
+  script:
+    - >-
+      ./pr-exec test-ansible
+      --test-dir fixtures/ansible-canary/tests
+      --collection-dir fixtures/ansible-canary
+      --allow-empty=false

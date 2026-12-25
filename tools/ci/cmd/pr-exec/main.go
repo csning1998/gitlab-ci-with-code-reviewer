@@ -45,6 +45,10 @@ func runSubcommand(ctx context.Context, args []string, stdout, stderr io.Writer)
 		return runGoStep(ctx, sub, rest, stdout, stderr)
 	case "fmt-terraform", "security-checkov-terraform", "fmt-packer", "lint-ansible", "security-checkov-ansible":
 		return runIaCStep(ctx, sub, rest, stdout, stderr)
+	case "test-terraform":
+		return runTestTerraform(ctx, rest, stdout, stderr)
+	case "test-ansible":
+		return runTestAnsible(ctx, rest, stdout, stderr)
 	case "package-tf-module":
 		return runPackageTerraformModule(ctx, rest, stdout, stderr)
 	case "fmt-c-cpp", "lint-c-cpp", "build-c-cpp":
@@ -443,6 +447,50 @@ func runTypeScriptStep(ctx context.Context, sub string, args []string, stdout, s
 		"test-typescript": prexec.RunTestTypeScript,
 	}
 	return reportResult(runners[sub](ctx, opts), stderr)
+}
+
+func runTestTerraform(ctx context.Context, args []string, stdout, stderr io.Writer) int {
+	fs := newFlagSet("test-terraform", stderr)
+	repoPath := fs.String(flagRepo, ".", flagRepoDesc)
+	dir := fs.String(flagDir, "terraform", "root directory scanned for *.tftest.hcl and *.tftest.json")
+	allowEmpty := fs.Bool("allow-empty", true, "succeed when no Terraform test suites are found")
+	reportDir := fs.String("report-dir", "", "output directory for Terraform JUnit XML reports")
+	if err := fs.Parse(args); err != nil {
+		return 1
+	}
+	err := prexec.RunTestTerraform(ctx, prexec.TerraformTestOptions{
+		RepoPath:   *repoPath,
+		Dir:        *dir,
+		AllowEmpty: *allowEmpty,
+		ReportDir:  *reportDir,
+		Stdout:     stdout,
+		Stderr:     stderr,
+	})
+	return reportResult(err, stderr)
+}
+
+func runTestAnsible(ctx context.Context, args []string, stdout, stderr io.Writer) int {
+	fs := newFlagSet("test-ansible", stderr)
+	repoPath := fs.String(flagRepo, ".", flagRepoDesc)
+	testDir := fs.String("test-dir", "ansible/tests", "directory containing top-level test_*.yaml playbooks")
+	collectionDir := fs.String("collection-dir", "", "optional Ansible collection directory containing galaxy.yml")
+	installDir := fs.String("collections-install-dir", "/tmp/ansible-collections", "target directory for galaxy dependencies")
+	configPath := fs.String("config-path", "", "fallback ansible.cfg path relative to repo")
+	allowEmpty := fs.Bool("allow-empty", false, "succeed when no Ansible test playbooks are found")
+	if err := fs.Parse(args); err != nil {
+		return 1
+	}
+	err := prexec.RunTestAnsible(ctx, prexec.AnsibleTestOptions{
+		RepoPath:              *repoPath,
+		TestDir:               *testDir,
+		CollectionDir:         *collectionDir,
+		CollectionsInstallDir: *installDir,
+		ConfigPath:            *configPath,
+		AllowEmpty:            *allowEmpty,
+		Stdout:                stdout,
+		Stderr:                stderr,
+	})
+	return reportResult(err, stderr)
 }
 
 func newFlagSet(name string, stderr io.Writer) *flag.FlagSet {

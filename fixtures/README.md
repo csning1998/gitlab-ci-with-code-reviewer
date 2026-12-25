@@ -46,6 +46,10 @@ The `fixtures/typescript-react-canary` directory is an isolated project for mode
 
 The `fixtures/typescript-angular-canary` directory is an isolated project targeting Angular 21 and later (`@angular/compiler-cli >= 21`, standalone components, and `strictTemplates: true`). The `tsconfig.json` uses a solution-style configuration referencing `tsconfig.app.json` and `tsconfig.spec.json`. The committed `bun.lock` uses `lockfileVersion: 2`. The `verify:typescript-angular` job validates `pr-exec lint-typescript --tool ngc --tsconfigs tsconfig.app.json,tsconfig.spec.json`, Prettier four space formatting, and confirms `negative/template_violation.component.ts` fails with `TS2339` on an unbound inline template property.
 
+### Item I. ansible-canary
+
+The `fixtures/ansible-canary` directory provides a zero-network Ansible collection fixture declaring `dependencies: {}` in `galaxy.yml` and a single localhost assertion playbook under `tests/test_canary.yaml`. The `verify:iac-ansible` job runs `pr-exec test-ansible --test-dir fixtures/ansible-canary/tests --collection-dir fixtures/ansible-canary --allow-empty=false` and skips `ansible-galaxy` installation when no dependencies are declared.
+
 ## Section 3. Verified Toolchain Versions
 
 Versions were recorded during verification on 2026-08-19. The matrix pins major version tags since the assertions depend on class file versions and standard value acceptance. Both properties remain stable across patch updates.
@@ -85,6 +89,13 @@ MCR publishes `mcr.microsoft.com/dotnet/sdk:8.0`, `:9.0`, and `:10.0`. Observed 
 | `docker.io/oven/bun:1-alpine` (Vue)      | Oven   | Bun 1.5.0, `@types/bun` 1.5.0, Prettier 3.10.3, TypeScript 5.9.3, Vue 3.5.48, `vue-tsc` 2.2.12                           |
 | `docker.io/oven/bun:1-alpine` (React)    | Oven   | Bun 1.5.0, Prettier 3.10.3, TypeScript 5.9.3, React 19.3.1, `@types/react` 19.3.4                                        |
 | `docker.io/oven/bun:1-alpine` (Angular)  | Oven   | Bun 1.5.0, Prettier 3.10.3, TypeScript 6.0.3, `@angular/core`/`compiler`/`compiler-cli` 21.2.28, RxJS 7.8.2, tslib 2.9.1 |
+
+### Item E. IaC Verification Images
+
+| Image                                  | Vendor    | Observed version                                                                      |
+| -------------------------------------- | --------- | ------------------------------------------------------------------------------------- |
+| `docker.io/hashicorp/terraform:1.17.3` | HashiCorp | Terraform v1.17.3 (`linux_amd64`), `gitlabhq/gitlab` 19.2.0, `hashicorp/vault` 5.13.0 |
+| `docker.io/library/python:3.13-alpine` | Python    | Python 3.13.18, `ansible-core` 2.20.5                                                 |
 
 ## Section 4. Verified Coverage
 

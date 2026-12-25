@@ -1,0 +1,11 @@
+---
+- name: Verify Ansible canary test execution
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  tasks:
+    - name: Assert canary value matches
+      ansible.builtin.assert:
+        that:
+          - "'canary' == 'canary'"
+        fail_msg: canary assertion failed

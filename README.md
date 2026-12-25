@@ -361,15 +361,15 @@ include:
 Complementary language templates enforce format checking, linting, building, and unit testing:
 
 - **`lang-go`**: Go formatting (`gofmt`), linting (`golangci-lint`), and unit testing (`gotestsum` with JUnit XML report integration).
-- **`lang-python`**: Formatting (`black`, `isort`), linting (`flake8`, `mypy`), and testing (`pytest`).
+- **`lang-python`**: Ruff formatting and linting (`ruff`), plus `pytest` execution through `pr-exec` with optional `python_test_always_run` MR override for coverage stability.
 - **`lang-typescript`**: Prettier formatting, frontend type checking (`vue-tsc`, `tsc` for modern React on a best-effort basis, or `ngc` for Angular 21+ via `frontend_tool` and optional comma-separated `frontend_tsconfigs` for solution-style `tsconfig.json`), backend type checking (`tsc`), and workspace test execution.
 - **`lang-c-cpp`**: Clang-format and C/C++ compilation verification.
 - **`lang-jvm`**: Maven / Gradle lifecycle execution for Java, Kotlin, and Groovy.
 - **`lang-csharp`**: .NET build and format verification.
 - **`lang-rust`**: Rust formatting (`rustfmt`), `cargo clippy`, and `cargo test`.
-- **`iac-terraform`**: Terraform format, validation, and Checkov security scanning.
+- **`iac-terraform`**: Terraform formatting, Checkov security scanning, and `terraform test` execution through `pr-exec test-terraform` with JUnit XML reports (`enable_terraform_test`, `terraform_test_dir`, `terraform_test_allow_empty`, `terraform_test_always_run`).
 - **`iac-packer`**: HashiCorp Packer template validation.
-- **`iac-ansible`**: Ansible syntax and lint validation.
+- **`iac-ansible`**: Ansible syntax and lint validation, Checkov scanning, and opt-in `test:ansible` execution through `pr-exec test-ansible` with pinned `ansible-core`, `galaxy.yml` dependency installation, and dynamic `ANSIBLE_CONFIG` resolution (`enable_ansible_test`, `ansible_test_image`, `ansible_core_version`, `ansible_collections_dir`, `ansible_collection_dir`, `ansible_test_dir`, `ansible_test_allow_empty`, `ansible_test_always_run`).
 
 #### Representative Multi-Component Integration Example
 

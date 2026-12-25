@@ -20,6 +20,33 @@ spec:
       type: array
       default: ['ansible/**/*', 'ansible.cfg']
       description: 'rules:changes patterns gating Ansible pipeline jobs.'
+    enable_ansible_test:
+      type: boolean
+      default: false
+      description: 'Enables opt-in test:ansible to run top-level test playbooks.'
+    ansible_test_image:
+      default: 'python:3.13-alpine'
+      description: 'Python image used to install ansible-core and run test:ansible.'
+    ansible_core_version:
+      default: '2.20.5'
+      description: 'Pinned ansible-core version installed for test:ansible.'
+    ansible_collections_dir:
+      default: 'ansible/collections'
+      description: 'Project Ansible collections path prepended to ANSIBLE_COLLECTIONS_PATH.'
+    ansible_collection_dir:
+      default: ''
+      description: 'Optional collection directory containing galaxy.yml for dependency installation.'
+    ansible_test_dir:
+      default: 'ansible/tests'
+      description: 'Directory containing top-level test_*.yaml or test_*.yml playbooks.'
+    ansible_test_allow_empty:
+      type: boolean
+      default: false
+      description: 'Allows test:ansible to succeed when no matching test playbooks exist.'
+    ansible_test_always_run:
+      type: boolean
+      default: false
+      description: 'Runs test:ansible on every MR pipeline without path filters.'
 ---
 lint:ansible:
   stage: lint
@@ -38,6 +65,37 @@ lint:ansible:
       --dir "$[[ inputs.ansible_dir ]]"
       --config-path "$[[ inputs.ansible_config_path ]]"
       --lint-config-path "$[[ inputs.ansible_lint_config_path ]]"
+
+test:ansible:
+  stage: test
+  image: '$[[ inputs.ansible_test_image ]]'
+  needs:
+    - job: fmt:prepare-pusher
+      artifacts: true
+  interruptible: true
+  variables:
+    ANSIBLE_COLLECTIONS_PATH: >-
+      ${CI_PROJECT_DIR}/$[[ inputs.ansible_collections_dir ]]:/tmp/ansible-collections
+    ANSIBLE_CORE_VERSION: '$[[ inputs.ansible_core_version ]]'
+  rules:
+    - if: >-
+        $CI_PIPELINE_SOURCE == "merge_request_event"
+        && $[[ inputs.enable_ansible_test ]]
+        && $[[ inputs.ansible_test_always_run ]]
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $[[ inputs.enable_ansible_test ]]'
+      changes: $[[ inputs.ansible_globs ]]
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $[[ inputs.enable_ansible_test ]]'
+    - if: '$CI_COMMIT_TAG && $[[ inputs.enable_ansible_test ]]'
+  before_script:
+    - pip install --no-cache-dir "ansible-core==${ANSIBLE_CORE_VERSION}"
+  script:
+    - >-
+      ./pr-exec test-ansible
+      --test-dir "$[[ inputs.ansible_test_dir ]]"
+      --collection-dir "$[[ inputs.ansible_collection_dir ]]"
+      --collections-install-dir "/tmp/ansible-collections"
+      --config-path "$[[ inputs.ansible_config_path ]]"
+      --allow-empty="$[[ inputs.ansible_test_allow_empty ]]"
 
 # Executes Checkov with --soft-fail to report findings without failing the pipeline.
 security:checkov-ansible:

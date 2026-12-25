@@ -40,6 +40,7 @@ include:
       - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
     inputs:
       checkov_skip: "CKV_GIT_1,CKV_GLB_1,CKV_GLB_3,CKV_GLB_4,CKV_TF_1"
+      terraform_test_allow_empty: false
   - local: templates/auto-tag.yml
     inputs:
       reviewer_image: "$CI_REGISTRY_IMAGE/reviewer:edge"
@@ -51,6 +52,7 @@ include:
   - local: .gitlab/ci/verify-rust.yml
   - local: .gitlab/ci/verify-python.yml
   - local: .gitlab/ci/verify-typescript.yml
+  - local: .gitlab/ci/verify-iac-ansible.yml
 
 # Placed in stage format to let fmt:prepare-pusher wait for the updated :edge image.
 build:reviewer-image:

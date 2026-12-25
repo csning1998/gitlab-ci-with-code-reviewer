@@ -82,7 +82,7 @@ func resolveAnsibleConfigEnv(repoPath, dir, configPath string) []string {
 		return nil
 	}
 	absRepo := resolveAbsPath(repoPath)
-	nested := filepath.Join(absRepo, dir, "ansible.cfg")
+	nested := filepath.Join(resolvePathRelativeTo(absRepo, dir), "ansible.cfg")
 	if fileExists(nested) {
 		return []string{"ANSIBLE_CONFIG=" + nested}
 	}
