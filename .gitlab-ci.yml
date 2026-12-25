@@ -13,37 +13,40 @@ include:
   # Uses :edge built in this pipeline for pre-merge review.
   - local: templates/core.yml
     inputs:
-      reviewer_image: "registry.gitlab.com/csning1998-lab/gitlab-ci-with-code-reviewer/reviewer:edge"
+      reviewer_image: 'registry.gitlab.com/csning1998-lab/gitlab-ci-with-code-reviewer/reviewer:edge'
       review_models:
-        - "claude-sonnet-5.5"
-        - "claude-opus-5.5"
-        - "gemini-helium"
-        - "gemini-4-neon"
-        - "gemini-4-hydrogen"
-        - "gemini-4-carbon"
-        - "azure-gpt-5.4-mini"
+        - 'triage-gemini-helium-medium'
+        - 'triage-gemini-helium-high'
+        - 'correctness-gemini-4-neon-high'
+        - 'correctness-gemini-4-neon-xhigh'
+        - 'catalog-gemini-4-neon-high'
+        - 'catalog-gemini-4-neon-xhigh'
+        - 'security-gemini-4-neon-high'
+        - 'security-gemini-4-neon-xhigh'
+        - 'generic-gemini-4-neon-high'
+        - 'generic-gemini-4-carbon-high'
       enable_sonarqube: true
-      sonar_scanner_tags: ["sonarqube-network"]
-      sonar_go_coverage_path: "tools/ci/coverage.out"
+      sonar_scanner_tags: ['sonarqube-network']
+      sonar_go_coverage_path: 'tools/ci/coverage.out'
   - local: templates/lang-go.yml
     rules:
       - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
     inputs:
       go_globs:
-        - "tools/**/*.go"
-        - "tools/**/go.mod"
-        - "tools/**/go.sum"
-        - "templates/lang-go.yml"
-        - ".gitlab/golangci.yml"
+        - 'tools/**/*.go'
+        - 'tools/**/go.mod'
+        - 'tools/**/go.sum'
+        - 'templates/lang-go.yml'
+        - '.gitlab/golangci.yml'
   - local: templates/iac-terraform.yml
     rules:
       - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
     inputs:
-      checkov_skip: "CKV_GIT_1,CKV_GLB_1,CKV_GLB_3,CKV_GLB_4,CKV_TF_1"
+      checkov_skip: 'CKV_GIT_1,CKV_GLB_1,CKV_GLB_3,CKV_GLB_4,CKV_TF_1'
       terraform_test_allow_empty: false
   - local: templates/auto-tag.yml
     inputs:
-      reviewer_image: "$CI_REGISTRY_IMAGE/reviewer:edge"
+      reviewer_image: '$CI_REGISTRY_IMAGE/reviewer:edge'
       stage: release
   - local: .gitlab/ci/modules-terraform.yml
   - local: .gitlab/ci/verify-jvm.yml
@@ -65,7 +68,7 @@ build:reviewer-image:
     - if: '$CI_COMMIT_TAG =~ /^[0-9]+\.[0-9]+\.[0-9]+$/'
   variables:
     STORAGE_DRIVER: vfs
-    IMAGE: "$CI_REGISTRY_IMAGE/reviewer"
+    IMAGE: '$CI_REGISTRY_IMAGE/reviewer'
   script:
     - buildah login -u "$CI_REGISTRY_USER" -p "$CI_REGISTRY_PASSWORD" "$CI_REGISTRY"
     - buildah build --build-arg CI_JOB_TOKEN="${CI_JOB_TOKEN}" -t "$IMAGE:build" -f tools/ci/Dockerfile tools/ci
@@ -87,7 +90,7 @@ security:trivy-image:
   stage: security
   image:
     name: docker.io/aquasec/trivy:0.72.0
-    entrypoint: [""]
+    entrypoint: ['']
   needs:
     - job: build:reviewer-image
   rules:
@@ -114,5 +117,5 @@ publish-catalog:
   script:
     - echo "Publishing templates/ components for $CI_COMMIT_TAG to the CI/CD Catalog."
   release:
-    tag_name: "$CI_COMMIT_TAG"
-    description: "CI template release $CI_COMMIT_TAG"
+    tag_name: '$CI_COMMIT_TAG'
+    description: 'CI template release $CI_COMMIT_TAG'
