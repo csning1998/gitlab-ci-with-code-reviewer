@@ -107,7 +107,7 @@ func installAnsibleCollectionDeps(ctx context.Context, opts AnsibleTestOptions, 
 	if colDir == "" {
 		return nil
 	}
-	galaxyPath := filepath.Join(resolveAbsPath(repoPath), colDir, galaxyFileName)
+	galaxyPath := filepath.Join(resolvePathRelativeTo(resolveAbsPath(repoPath), colDir), galaxyFileName)
 	if !fileExists(galaxyPath) {
 		return nil
 	}
@@ -121,9 +121,10 @@ func installAnsibleCollectionDeps(ctx context.Context, opts AnsibleTestOptions, 
 	}
 	defer cleanup()
 
+	extraEnv := resolveAnsibleConfigEnv(repoPath, colDir, opts.ConfigPath)
 	installDir := firstNonEmpty(opts.CollectionsInstallDir, defaultAnsibleInstallDir)
 	return resolveExec(opts.Exec)(
-		ctx, repoPath, nil, resolveWriter(opts.Stdout), resolveWriter(opts.Stderr),
+		ctx, repoPath, extraEnv, resolveWriter(opts.Stdout), resolveWriter(opts.Stderr),
 		ansibleGalaxyCmd, "collection", "install", "-r", reqPath, "-p", installDir,
 	)
 }

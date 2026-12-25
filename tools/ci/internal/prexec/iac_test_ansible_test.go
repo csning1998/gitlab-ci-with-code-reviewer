@@ -45,6 +45,9 @@ func TestRunTestAnsible_DependencyAndConfigMatrix(t *testing.T) {
 	emptyDepsRepo := setupAnsibleTestFixture(t, emptyDepsGalaxy, false)
 	rootCfgRepo := setupAnsibleTestFixture(t, "", false)
 	writeFixtureFile(t, filepath.Join(rootCfgRepo, "ansible.cfg"), 0o644)
+	absCollectionDir := t.TempDir()
+	writeContentFile(t, filepath.Join(absCollectionDir, "galaxy.yml"), depsGalaxy)
+	writeFixtureFile(t, filepath.Join(absCollectionDir, "ansible.cfg"), 0o644)
 	installDir := filepath.Join(t.TempDir(), "collections")
 
 	tests := []struct {
@@ -85,6 +88,15 @@ func TestRunTestAnsible_DependencyAndConfigMatrix(t *testing.T) {
 			envAnsibleCfg: "/custom/ansible.cfg",
 			wantGalaxy:    true,
 			wantReqOrder:  []string{"ansible.posix", "community.general"},
+		},
+		{
+			name:           "supports absolute collection dir for galaxy and ansible.cfg",
+			repo:           rootCfgRepo,
+			collectionDir:  absCollectionDir,
+			configPath:     "ansible.cfg",
+			wantGalaxy:     true,
+			wantReqOrder:   []string{"ansible.posix", "community.general"},
+			wantAnsibleEnv: []string{"ANSIBLE_CONFIG=" + filepath.Join(absCollectionDir, "ansible.cfg")},
 		},
 	}
 
@@ -133,6 +145,9 @@ func assertAnsibleTestCalls(t *testing.T, calls []recordedCall, want ansibleCall
 	if want.wantGalaxy {
 		if len(calls) < 1 || calls[0].name != "ansible-galaxy" {
 			t.Fatalf("expected leading ansible-galaxy call, got %+v", calls)
+		}
+		if !reflect.DeepEqual(calls[0].env, want.wantEnv) {
+			t.Errorf("ansible-galaxy env = %v, want %v", calls[0].env, want.wantEnv)
 		}
 		assertCall(t, calls[0], "ansible-galaxy", []string{"collection", "install", "-r", want.reqPath, "-p", want.installDir})
 		if _, err := os.Stat(want.reqPath); !errors.Is(err, os.ErrNotExist) {
