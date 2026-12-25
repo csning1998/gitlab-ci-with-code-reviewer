@@ -27,9 +27,11 @@ var allSubcommands = []string{
 	"test-go",
 	"fmt-terraform",
 	"security-checkov-terraform",
+	"test-terraform",
 	"fmt-packer",
 	"lint-ansible",
 	"security-checkov-ansible",
+	"test-ansible",
 	"package-tf-module",
 	"fmt-c-cpp",
 	"lint-c-cpp",
@@ -333,6 +335,53 @@ func TestRunTypeScriptStep_Contract(t *testing.T) {
 		{name: "lint-typescript accepts tool and tsconfigs flags", args: []string{"lint-typescript", "--repo=" + emptyDir, "--tool=ngc", "--tsconfigs=tsconfig.app.json,tsconfig.spec.json"}, wantErr: "bun:"},
 		{name: "test-typescript fails without bun on PATH", args: []string{"test-typescript", "--repo=" + emptyDir}, wantErr: "bun:"},
 	})
+}
+
+func TestRunIaCTestStep_Contract(t *testing.T) {
+	emptyDir := t.TempDir()
+	tests := []struct {
+		name     string
+		args     []string
+		wantCode int
+		wantErr  string
+	}{
+		{
+			name:     "test-terraform rejects missing dir when allow-empty is false",
+			args:     []string{"test-terraform", "--repo=" + emptyDir, "--dir=missing", "--allow-empty=false"},
+			wantCode: 1,
+			wantErr:  "no terraform test",
+		},
+		{
+			name:     "test-terraform allows missing dir when allow-empty is true",
+			args:     []string{"test-terraform", "--repo=" + emptyDir, "--dir=missing", "--allow-empty=true"},
+			wantCode: 0,
+		},
+		{
+			name:     "test-ansible rejects missing dir when allow-empty is false",
+			args:     []string{"test-ansible", "--repo=" + emptyDir, "--test-dir=missing", "--allow-empty=false"},
+			wantCode: 1,
+			wantErr:  "no ansible test",
+		},
+		{
+			name:     "test-ansible allows missing dir when allow-empty is true",
+			args:     []string{"test-ansible", "--repo=" + emptyDir, "--test-dir=missing", "--allow-empty=true"},
+			wantCode: 0,
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("ANSIBLE_CONFIG", "")
+			var stdout, stderr bytes.Buffer
+			got := runSubcommand(context.Background(), tc.args, &stdout, &stderr)
+			if got != tc.wantCode {
+				t.Fatalf("exit code = %d, want %d (stderr=%q)", got, tc.wantCode, stderr.String())
+			}
+			if tc.wantErr != "" && !strings.Contains(stderr.String(), tc.wantErr) {
+				t.Errorf("stderr = %q, want substring %q", stderr.String(), tc.wantErr)
+			}
+		})
+	}
 }
 
 func assertContractErrors(t *testing.T, tests []contractErrorCase) {
