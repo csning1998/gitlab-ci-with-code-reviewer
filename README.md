@@ -355,9 +355,9 @@ The `core` component manages pipeline validation, secrets scanning (`gitleaks`),
 
 ```yaml
 include:
-    - component: gitlab.com/csning1998-lab/gitlab-ci-with-code-reviewer/core@1.6.6
+    - component: gitlab.com/csning1998-lab/gitlab-ci-with-code-reviewer/core@1.9.0
       inputs:
-          reviewer_image: registry.gitlab.com/csning1998-lab/gitlab-ci-with-code-reviewer/reviewer:1.6.6
+          reviewer_image: registry.gitlab.com/csning1998-lab/gitlab-ci-with-code-reviewer/reviewer:1.9.0
           review_models:
               - 'claude-sonnet-5'
               - 'gemini-3.8-flash'
@@ -369,7 +369,7 @@ include:
 
 | Input                       | Type    | Default                           | Description                                                                   |
 | --------------------------- | ------- | --------------------------------- | ----------------------------------------------------------------------------- |
-| `reviewer_image`            | string  | _(Required)_                      | Pinned reviewer container image (e.g., `.../reviewer:1.6.6`)                  |
+| `reviewer_image`            | string  | _(Required)_                      | Pinned reviewer container image (e.g., `.../reviewer:1.9.0`)                  |
 | `review_models`             | array   | `[]`                              | Model IDs, reviewer.yml keys, or slot names. Generates matrix jobs.           |
 | `review_config_file`        | string  | `""`                              | Path to reviewer declaration YAML. Defaults to `.gitlab/reviewer.yml`.        |
 | `review_base_url`           | string  | `""`                              | Custom endpoint URL for Azure OpenAI or local inference engines               |
@@ -407,9 +407,9 @@ Complementary language templates enforce format checking, linting, building, and
 
 ```yaml
 include:
-    - component: gitlab.com/csning1998-lab/gitlab-ci-with-code-reviewer/core@1.6.7
+    - component: gitlab.com/csning1998-lab/gitlab-ci-with-code-reviewer/core@1.9.0
       inputs:
-          reviewer_image: registry.gitlab.com/csning1998-lab/gitlab-ci-with-code-reviewer/reviewer:1.6.7
+          reviewer_image: registry.gitlab.com/csning1998-lab/gitlab-ci-with-code-reviewer/reviewer:1.9.0
           review_models:
               - 'primary'
               - 'fast'
@@ -417,14 +417,14 @@ include:
           sonar_scanner_tags: ['sonarqube-network']
           sonar_go_coverage_path: 'tools/ci/coverage.out'
 
-    - component: gitlab.com/csning1998-lab/gitlab-ci-with-code-reviewer/lang-go@1.6.7
+    - component: gitlab.com/csning1998-lab/gitlab-ci-with-code-reviewer/lang-go@1.9.0
       inputs:
           go_globs:
               - 'tools/**/*.go'
               - 'tools/**/go.mod'
               - 'tools/**/go.sum'
 
-    - component: gitlab.com/csning1998-lab/gitlab-ci-with-code-reviewer/iac-terraform@1.6.7
+    - component: gitlab.com/csning1998-lab/gitlab-ci-with-code-reviewer/iac-terraform@1.9.0
       inputs:
           checkov_skip: 'CKV_GIT_1,CKV_GLB_1,CKV_GLB_3,CKV_GLB_4,CKV_TF_1'
 ```
