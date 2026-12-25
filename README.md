@@ -313,6 +313,38 @@ Model selection within `gitlab-ci-with-code-reviewer` is governed by the compile
 | `grok-4.6`       | 131,072        | 32,768            | \$2.00               | \$10.00               | \$1.00               | Extended reasoning and analysis model  |
 | `grok-4.3`       | 131,072        | 16,384            | \$1.50               | \$6.00                | \$0.75               | Lightweight structured review model    |
 
+### Task E. Self-Review Lenses and Manual Button Selection
+
+Self-review in this repository runs with Gemini-only slots declared in `.gitlab/reviewer.yml` (`defaults.max_tokens: 65536`, `defaults.timeout: 45m`). Slot names follow `<lens>-<model>-<reasoning_level>` to identify both review scope and reasoning tier directly on each manual `review:code` button.
+
+#### Review Lenses
+
+| Lens          | Prompt File                                    | `google_search` | Focus and Scope                                                                                                  |
+| :------------ | :--------------------------------------------- | :-------------- | :--------------------------------------------------------------------------------------------------------------- |
+| `triage`      | `.gitlab/code_review_guidelines/triage.md`     | `false`         | Fast single-file pass for obvious typos, nil or error-handling gaps, and dead branches.                          |
+| `correctness` | `.gitlab/code_review_guidelines/correctness.md` | `false`         | Cross-function Go logic, provider wire contracts, `pr-exec`/SemVer invariants, concurrency, and resource leaks.  |
+| `catalog`     | `.gitlab/code_review_guidelines/catalog.md`    | `true`          | `templates/*.yml` input compatibility, DAG and `needs:` wiring, `rules:changes`, Dockerfile, and canary fixtures. |
+| `security`    | `.gitlab/code_review_guidelines/security.md`   | `true`          | Allowlist integrity, endpoint isolation, fine-grained tokens, command injection, path traversal, and packaging.  |
+| `generic`     | `.gitlab/code_review_guidelines/generic_rules.md` | `true`       | Original broad multi-domain checklist covering core, Go, frontend, Python, C/C++, JVM, C#, Rust, and IaC rules.  |
+
+#### Model and Reasoning Tier Selection
+
+| Button / Slot Name                | Model             | `reasoning_level` | Status  | When to Trigger                                                                               |
+| :-------------------------------- | :---------------- | :---------------- | :------ | :-------------------------------------------------------------------------------------------- |
+| `triage-gemini-helium-medium`     | `gemini-helium`   | `medium`          | Active  | Routine first-pass check on small diffs (fast, lower token cost).                             |
+| `triage-gemini-helium-high`       | `gemini-helium`   | `high`            | Active  | Larger diffs needing a thorough single-file sweep without deep cross-file tracing.            |
+| `correctness-gemini-4-neon-high`  | `gemini-4-neon`   | `high`            | Active  | Standard Go or `pr-exec` logic changes.                                                       |
+| `correctness-gemini-4-neon-xhigh` | `gemini-4-neon`   | `xhigh`           | Active  | Complex refactors, concurrency, provider protocols, or SemVer/offset edge cases.              |
+| `catalog-gemini-4-neon-high`      | `gemini-4-neon`   | `high`            | Active  | Standard template, `rules:changes`, or fixture updates.                                       |
+| `catalog-gemini-4-neon-xhigh`     | `gemini-4-neon`   | `xhigh`           | Active  | Multi-component DAG changes, breaking-compatibility checks, or Dockerfile/release edits.      |
+| `security-gemini-4-neon-high`     | `gemini-4-neon`   | `high`            | Active  | Standard auth, input-handling, or config-validation changes.                                  |
+| `security-gemini-4-neon-xhigh`    | `gemini-4-neon`   | `xhigh`           | Active  | High-risk changes touching tokens, WIF, `expand: false`, archive packaging, or Trivy gates.   |
+| `generic-gemini-4-neon-high`      | `gemini-4-neon`   | `high`            | Active  | Broad single-button full-diff review across all domains at balanced speed and cost.           |
+| `generic-gemini-4-carbon-high`    | `gemini-4-carbon` | `high`            | Active  | Broad single-button full-diff review at peak Gemini 4 reasoning depth (no `xhigh` on Carbon). |
+| `security-gemini-4-carbon-high`   | `gemini-4-carbon` | `high`            | Standby | Configured in `.gitlab/reviewer.yml`; add to `review_models` for deep vulnerability escalation. |
+
+`gemini-helium` enforces a floor at `medium` (omitting `minimal` and `low`). `gemini-4-carbon` supports `low`, `medium`, and `high` only, capping its highest tier at `high`.
+
 ## Section 5. Consuming CI/CD Catalog Components
 
 Consuming projects integrate code review and quality checks by including components published in the GitLab CI/CD Catalog.
