@@ -104,38 +104,56 @@ func TestRunTestAnsible_DependencyAndConfigMatrix(t *testing.T) {
 			if err != nil {
 				t.Fatalf("RunTestAnsible() error = %v", err)
 			}
-			assertAnsibleTestCalls(t, tc.repo, installDir, calls, tc.wantGalaxy, reqPath, reqContent, tc.wantReqOrder, tc.wantAnsibleEnv)
+			assertAnsibleTestCalls(t, calls, ansibleCallExpectation{
+				repo:       tc.repo,
+				installDir: installDir,
+				wantGalaxy: tc.wantGalaxy,
+				reqPath:    reqPath,
+				reqContent: reqContent,
+				wantOrder:  tc.wantReqOrder,
+				wantEnv:    tc.wantAnsibleEnv,
+			})
 		})
 	}
 }
 
-func assertAnsibleTestCalls(t *testing.T, repo, installDir string, calls []recordedCall, wantGalaxy bool, reqPath, reqContent string, wantOrder, wantEnv []string) {
+type ansibleCallExpectation struct {
+	repo       string
+	installDir string
+	wantGalaxy bool
+	reqPath    string
+	reqContent string
+	wantOrder  []string
+	wantEnv    []string
+}
+
+func assertAnsibleTestCalls(t *testing.T, calls []recordedCall, want ansibleCallExpectation) {
 	t.Helper()
 	offset := 0
-	if wantGalaxy {
+	if want.wantGalaxy {
 		if len(calls) < 1 || calls[0].name != "ansible-galaxy" {
 			t.Fatalf("expected leading ansible-galaxy call, got %+v", calls)
 		}
-		assertCall(t, calls[0], "ansible-galaxy", []string{"collection", "install", "-r", reqPath, "-p", installDir})
-		if _, err := os.Stat(reqPath); !errors.Is(err, os.ErrNotExist) {
-			t.Errorf("temporary requirements file %q should be removed after run", reqPath)
+		assertCall(t, calls[0], "ansible-galaxy", []string{"collection", "install", "-r", want.reqPath, "-p", want.installDir})
+		if _, err := os.Stat(want.reqPath); !errors.Is(err, os.ErrNotExist) {
+			t.Errorf("temporary requirements file %q should be removed after run", want.reqPath)
 		}
-		assertOrderedSubstrings(t, reqContent, wantOrder)
+		assertOrderedSubstrings(t, want.reqContent, want.wantOrder)
 		offset = 1
 	}
 	wantPlaybooks := []recordedCall{
-		{dir: repo, env: wantEnv, name: "ansible-playbook", args: []string{filepath.Join(repo, "ansible", "tests", "test_a.yaml")}},
-		{dir: repo, env: wantEnv, name: "ansible-playbook", args: []string{filepath.Join(repo, "ansible", "tests", "test_b.yml")}},
+		{dir: want.repo, env: want.wantEnv, name: "ansible-playbook", args: []string{filepath.Join(want.repo, "ansible", "tests", "test_a.yaml")}},
+		{dir: want.repo, env: want.wantEnv, name: "ansible-playbook", args: []string{filepath.Join(want.repo, "ansible", "tests", "test_b.yml")}},
 	}
 	if len(calls)-offset != len(wantPlaybooks) {
 		t.Fatalf("playbook calls = %+v, want %+v", calls[offset:], wantPlaybooks)
 	}
-	for idx, want := range wantPlaybooks {
+	for idx, wantCall := range wantPlaybooks {
 		got := calls[offset+idx]
-		if got.dir != want.dir || !reflect.DeepEqual(got.env, want.env) {
-			t.Errorf("call[%d] dir/env = (%q, %v), want (%q, %v)", idx, got.dir, got.env, want.dir, want.env)
+		if got.dir != wantCall.dir || !reflect.DeepEqual(got.env, wantCall.env) {
+			t.Errorf("call[%d] dir/env = (%q, %v), want (%q, %v)", idx, got.dir, got.env, wantCall.dir, wantCall.env)
 		}
-		assertCall(t, got, want.name, want.args)
+		assertCall(t, got, wantCall.name, wantCall.args)
 	}
 }
 
