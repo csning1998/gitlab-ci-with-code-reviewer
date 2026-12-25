@@ -15,6 +15,10 @@ spec:
     python_test_cmd:
       default: 'pytest'
       description: 'Command to run Python tests.'
+    python_test_always_run:
+      type: boolean
+      default: false
+      description: 'Runs test:python on every MR pipeline without path filters.'
     test_stage:
       default: 'test'
       description: 'Stage for the test:python job.'
@@ -65,6 +69,7 @@ test:python:
       optional: true
   # Extends pipeline execution to default branch and tag pushes to verify post-merge integration stability.
   rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $[[ inputs.python_test_always_run ]]'
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
       changes: $[[ inputs.python_globs ]]
     - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
