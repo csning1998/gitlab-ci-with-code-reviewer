@@ -31,8 +31,8 @@ func TestRunFmtPython(t *testing.T) {
 			pkgMgr: "pip",
 			wantCalls: []recordedCall{
 				{dir: repoDir, name: "pip", args: []string{"install", "ruff"}},
-				{dir: repoDir, name: "ruff", args: []string{"format", "."}},
-				{dir: repoDir, name: "ruff", args: []string{"check", "--fix", "."}},
+				{dir: repoDir, name: "ruff", args: []string{"format", "--exclude", ".ci-cache", "."}},
+				{dir: repoDir, name: "ruff", args: []string{"check", "--fix", "--exclude", ".ci-cache", "."}},
 			},
 			failCmd: "ruff",
 		},
@@ -42,8 +42,8 @@ func TestRunFmtPython(t *testing.T) {
 			missing: []string{"uv"},
 			wantCalls: []recordedCall{
 				{dir: repoDir, name: "pip", args: []string{"install", "uv"}},
-				{dir: repoDir, name: "uvx", args: []string{"ruff", "format", "."}},
-				{dir: repoDir, name: "uvx", args: []string{"ruff", "check", "--fix", "."}},
+				{dir: repoDir, name: "uvx", args: []string{"ruff", "format", "--exclude", ".ci-cache", "."}},
+				{dir: repoDir, name: "uvx", args: []string{"ruff", "check", "--fix", "--exclude", ".ci-cache", "."}},
 			},
 		},
 		{
@@ -51,16 +51,16 @@ func TestRunFmtPython(t *testing.T) {
 			pkgMgr: "",
 			wantCalls: []recordedCall{
 				{dir: repoDir, name: "pip", args: []string{"install", "ruff"}},
-				{dir: repoDir, name: "ruff", args: []string{"format", "."}},
-				{dir: repoDir, name: "ruff", args: []string{"check", "--fix", "."}},
+				{dir: repoDir, name: "ruff", args: []string{"format", "--exclude", ".ci-cache", "."}},
+				{dir: repoDir, name: "ruff", args: []string{"check", "--fix", "--exclude", ".ci-cache", "."}},
 			},
 		},
 		{
 			name:   "uv skips pip install when uv already on PATH",
 			pkgMgr: "uv",
 			wantCalls: []recordedCall{
-				{dir: repoDir, name: "uvx", args: []string{"ruff", "format", "."}},
-				{dir: repoDir, name: "uvx", args: []string{"ruff", "check", "--fix", "."}},
+				{dir: repoDir, name: "uvx", args: []string{"ruff", "format", "--exclude", ".ci-cache", "."}},
+				{dir: repoDir, name: "uvx", args: []string{"ruff", "check", "--fix", "--exclude", ".ci-cache", "."}},
 			},
 		},
 	}
@@ -128,7 +128,7 @@ func TestRunLintPython(t *testing.T) {
 			pkgMgr: "pip",
 			wantCalls: []recordedCall{
 				{dir: repoDir, name: "pip", args: []string{"install", "ruff"}},
-				{dir: repoDir, name: "ruff", args: []string{"check", "."}},
+				{dir: repoDir, name: "ruff", args: []string{"check", "--exclude", ".ci-cache", "."}},
 			},
 		},
 		{
@@ -137,7 +137,7 @@ func TestRunLintPython(t *testing.T) {
 			missing: []string{"uv"},
 			wantCalls: []recordedCall{
 				{dir: repoDir, name: "pip", args: []string{"install", "uv"}},
-				{dir: repoDir, name: "uvx", args: []string{"ruff", "check", "."}},
+				{dir: repoDir, name: "uvx", args: []string{"ruff", "check", "--exclude", ".ci-cache", "."}},
 			},
 		},
 		{

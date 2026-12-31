@@ -9,11 +9,13 @@ import (
 )
 
 const (
-	pythonPkgManagerPip = "pip"
-	pythonPkgManagerUV  = "uv"
-	pythonInstallCmd    = "install"
-	pythonDefaultTest   = "pytest"
-	pythonFmtCommitMsg  = "style: ruff format and autofix"
+	pythonPkgManagerPip   = "pip"
+	pythonPkgManagerUV    = "uv"
+	pythonInstallCmd      = "install"
+	pythonDefaultTest     = "pytest"
+	pythonFmtCommitMsg    = "style: ruff format and autofix"
+	pythonRuffExcludeFlag = "--exclude"
+	pythonCICacheExclude  = ".ci-cache"
 )
 
 var pythonTestPackages = []string{"pytest", "pytest-asyncio", "httpx", "requests", "pydantic"}
@@ -45,11 +47,11 @@ func RunFmtPython(ctx context.Context, opts PythonStepOptions) error {
 		return err
 	}
 	name, prefix := pythonRuffCommand(pkgMgr)
-	if err := execFn(ctx, repoPath, nil, stdout, stderr, name, append(prefix, "format", ".")...); err != nil {
+	if err := execFn(ctx, repoPath, nil, stdout, stderr, name, append(prefix, "format", pythonRuffExcludeFlag, pythonCICacheExclude, ".")...); err != nil {
 		return err
 	}
 	// Preserve existing lang-python.yml behavior where ruff autofix warnings do not block formatting pushes.
-	_ = execFn(ctx, repoPath, nil, stdout, stderr, name, append(prefix, "check", "--fix", ".")...)
+	_ = execFn(ctx, repoPath, nil, stdout, stderr, name, append(prefix, "check", "--fix", pythonRuffExcludeFlag, pythonCICacheExclude, ".")...)
 	return pushFormattingIfConfigured(repoPath, pythonFmtCommitMsg, opts.SourceBranch, opts.RemoteURL, stdout, opts.Push)
 }
 
@@ -66,7 +68,7 @@ func RunLintPython(ctx context.Context, opts PythonStepOptions) error {
 		return err
 	}
 	name, prefix := pythonRuffCommand(pkgMgr)
-	return execFn(ctx, repoPath, nil, stdout, stderr, name, append(prefix, "check", ".")...)
+	return execFn(ctx, repoPath, nil, stdout, stderr, name, append(prefix, "check", pythonRuffExcludeFlag, pythonCICacheExclude, ".")...)
 }
 
 // RunTestPython installs project and test dependencies and runs TestCmd via sh -c.
