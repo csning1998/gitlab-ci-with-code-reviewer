@@ -2,6 +2,7 @@ package prexec
 
 import (
 	"context"
+	"os"
 	"path/filepath"
 	"testing"
 )
@@ -144,5 +145,33 @@ func TestRunValidateTerraform_ContinuesPastFailures(t *testing.T) {
 			}
 			assertCallSequence(t, calls, tc.wantCalls)
 		})
+	}
+}
+
+func TestRunValidateTerraform_CreatesPluginCacheDir(t *testing.T) {
+	repoDir := setupTerraformValidateFixture(t)
+	cacheDir := filepath.Join(t.TempDir(), "nested", "plugins")
+	t.Setenv("TF_PLUGIN_CACHE_DIR", cacheDir)
+
+	var calls []recordedCall
+	if err := RunValidateTerraform(context.Background(), TerraformValidateOptions{
+		RepoPath: repoDir,
+		Dir:      "terraform/layers",
+		Exec:     newExecRecorder(&calls),
+	}); err != nil {
+		t.Fatalf("RunValidateTerraform() error = %v", err)
+	}
+	info, err := os.Stat(cacheDir)
+	if err != nil || !info.IsDir() {
+		t.Fatalf("TF_PLUGIN_CACHE_DIR %q not created as directory (err=%v)", cacheDir, err)
+	}
+
+	t.Setenv("TF_PLUGIN_CACHE_DIR", "")
+	if err := RunValidateTerraform(context.Background(), TerraformValidateOptions{
+		RepoPath: repoDir,
+		Dir:      "terraform/layers",
+		Exec:     newExecRecorder(&calls),
+	}); err != nil {
+		t.Fatalf("RunValidateTerraform() with empty TF_PLUGIN_CACHE_DIR error = %v", err)
 	}
 }

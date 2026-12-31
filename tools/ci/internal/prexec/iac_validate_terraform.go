@@ -45,6 +45,9 @@ func RunValidateTerraform(ctx context.Context, opts TerraformValidateOptions) er
 		}
 		return fmt.Errorf("no terraform layer directories found under %s", rootRel)
 	}
+	if err := ensureTerraformPluginCacheDir(); err != nil {
+		return err
+	}
 
 	var errs []error
 	for _, relLayer := range layers {
@@ -99,6 +102,17 @@ func visitTerraformDir(absRepo, path string, entry fs.DirEntry, walkErr error, s
 		return err
 	}
 	seen[filepath.ToSlash(rel)] = struct{}{}
+	return nil
+}
+
+func ensureTerraformPluginCacheDir() error {
+	cacheDir := strings.TrimSpace(os.Getenv("TF_PLUGIN_CACHE_DIR"))
+	if cacheDir == "" {
+		return nil
+	}
+	if err := os.MkdirAll(cacheDir, 0o700); err != nil {
+		return fmt.Errorf("create terraform plugin cache directory %q: %w", cacheDir, err)
+	}
 	return nil
 }
 

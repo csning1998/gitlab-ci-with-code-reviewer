@@ -184,6 +184,36 @@ func TestRunTestTerraform_ContinuesPastFailures(t *testing.T) {
 	}
 }
 
+func TestRunTestTerraform_CreatesPluginCacheDir(t *testing.T) {
+	repoDir := setupTerraformTestFixture(t)
+	cacheDir := filepath.Join(t.TempDir(), "nested", "plugins")
+	t.Setenv("TF_PLUGIN_CACHE_DIR", cacheDir)
+
+	var calls []recordedCall
+	if err := RunTestTerraform(context.Background(), TerraformTestOptions{
+		RepoPath:  repoDir,
+		Dir:       "terraform",
+		ReportDir: filepath.Join(t.TempDir(), "reports"),
+		Exec:      newExecRecorder(&calls),
+	}); err != nil {
+		t.Fatalf("RunTestTerraform() error = %v", err)
+	}
+	info, err := os.Stat(cacheDir)
+	if err != nil || !info.IsDir() {
+		t.Fatalf("TF_PLUGIN_CACHE_DIR %q not created as directory (err=%v)", cacheDir, err)
+	}
+
+	t.Setenv("TF_PLUGIN_CACHE_DIR", "")
+	if err := RunTestTerraform(context.Background(), TerraformTestOptions{
+		RepoPath:  repoDir,
+		Dir:       "terraform",
+		ReportDir: filepath.Join(t.TempDir(), "reports"),
+		Exec:      newExecRecorder(&calls),
+	}); err != nil {
+		t.Fatalf("RunTestTerraform() with empty TF_PLUGIN_CACHE_DIR error = %v", err)
+	}
+}
+
 func newFailingTerraformExec(rec ExecFunc, targetDir, failSubcmd, msg string) ExecFunc {
 	return func(ctx context.Context, dir string, env []string, stdout, stderr io.Writer, name string, args ...string) error {
 		if err := rec(ctx, dir, env, stdout, stderr, name, args...); err != nil {
