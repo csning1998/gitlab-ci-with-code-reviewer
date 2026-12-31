@@ -50,6 +50,9 @@ func RunTestTerraform(ctx context.Context, opts TerraformTestOptions) error {
 		}
 		return fmt.Errorf("no terraform test suites found under %s", rootRel)
 	}
+	if err := ensureTerraformPluginCacheDir(); err != nil {
+		return err
+	}
 
 	reportDir := resolveTerraformReportDir(repoPath, opts.ReportDir)
 	if err := os.MkdirAll(reportDir, 0o755); err != nil {

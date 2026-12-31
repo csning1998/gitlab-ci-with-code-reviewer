@@ -46,15 +46,18 @@ test:typescript:
   stage: test
   image: '$[[ inputs.bun_image ]]'
   interruptible: true
+  variables:
+    BUN_INSTALL_CACHE_DIR: '${CI_PROJECT_DIR}/.ci-cache/bun/'
   cache:
-    key:
-      files:
-        - bun.lock
+    key: 'bun-cache-${CI_COMMIT_REF_SLUG}'
     paths:
-      - node_modules/
+      - .ci-cache/bun/
+    policy: pull
   needs:
     - job: fmt:prepare-pusher
       artifacts: true
+    - job: fmt:typescript
+      optional: true
     - job: lint:typescript-frontend
       optional: true
     - job: lint:typescript-backend
@@ -69,6 +72,13 @@ lint:typescript-frontend:
   stage: lint
   image: '$[[ inputs.bun_image ]]'
   interruptible: true
+  variables:
+    BUN_INSTALL_CACHE_DIR: '${CI_PROJECT_DIR}/.ci-cache/bun/'
+  cache:
+    key: 'bun-cache-${CI_COMMIT_REF_SLUG}'
+    paths:
+      - .ci-cache/bun/
+    policy: pull-push
   needs:
     - job: fmt:prepare-pusher
       artifacts: true
@@ -89,6 +99,13 @@ lint:typescript-backend:
   stage: lint
   image: '$[[ inputs.bun_image ]]'
   interruptible: true
+  variables:
+    BUN_INSTALL_CACHE_DIR: '${CI_PROJECT_DIR}/.ci-cache/bun/'
+  cache:
+    key: 'bun-cache-${CI_COMMIT_REF_SLUG}'
+    paths:
+      - .ci-cache/bun/
+    policy: pull
   needs:
     - job: fmt:prepare-pusher
       artifacts: true

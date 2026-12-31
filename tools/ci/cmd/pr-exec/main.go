@@ -22,6 +22,7 @@ const (
 	flagRemoteURL        = "remote-url"
 	flagRemoteURLDesc    = "git remote URL for fmt push"
 	flagDir              = "dir"
+	flagAllowEmpty       = "allow-empty"
 )
 
 func runSubcommand(ctx context.Context, args []string, stdout, stderr io.Writer) int {
@@ -455,7 +456,7 @@ func runTestTerraform(ctx context.Context, args []string, stdout, stderr io.Writ
 	fs := newFlagSet("test-terraform", stderr)
 	repoPath := fs.String(flagRepo, ".", flagRepoDesc)
 	dir := fs.String(flagDir, "terraform", "root directory scanned for *.tftest.hcl and *.tftest.json")
-	allowEmpty := fs.Bool("allow-empty", true, "succeed when no Terraform test suites are found")
+	allowEmpty := fs.Bool(flagAllowEmpty, true, "succeed when no Terraform test suites are found")
 	reportDir := fs.String("report-dir", "", "output directory for Terraform JUnit XML reports")
 	if err := fs.Parse(args); err != nil {
 		return 1
@@ -475,7 +476,7 @@ func runValidateTerraform(ctx context.Context, args []string, stdout, stderr io.
 	fs := newFlagSet("validate-terraform", stderr)
 	repoPath := fs.String(flagRepo, ".", flagRepoDesc)
 	dir := fs.String(flagDir, "terraform/layers", "root directory scanned for Terraform layer directories")
-	allowEmpty := fs.Bool("allow-empty", true, "succeed when no Terraform layer directories are found")
+	allowEmpty := fs.Bool(flagAllowEmpty, true, "succeed when no Terraform layer directories are found")
 	if err := fs.Parse(args); err != nil {
 		return 1
 	}
@@ -496,7 +497,7 @@ func runTestAnsible(ctx context.Context, args []string, stdout, stderr io.Writer
 	collectionDir := fs.String("collection-dir", "", "optional Ansible collection directory containing galaxy.yml")
 	installDir := fs.String("collections-install-dir", "/tmp/ansible-collections", "target directory for galaxy dependencies")
 	configPath := fs.String("config-path", "", "fallback ansible.cfg path relative to repo")
-	allowEmpty := fs.Bool("allow-empty", false, "succeed when no Ansible test playbooks are found")
+	allowEmpty := fs.Bool(flagAllowEmpty, false, "succeed when no Ansible test playbooks are found")
 	if err := fs.Parse(args); err != nil {
 		return 1
 	}

@@ -434,7 +434,7 @@ include:
 Pipelines leverage explicit `needs` declarations to build an optimal Directed Acyclic Graph (DAG):
 
 1. **Chain of Verification**: Lint and test jobs explicitly depend on upstream format jobs (`optional: true`), ensuring analyzers execute exclusively on properly formatted source code.
-2. **Immediate Fast-Feedback Jobs**: Independent analyzers (such as `security:gitleaks` and `misc:mr-labeler`) declare `needs: []` to trigger immediately upon pipeline start.
+2. **Fast-Feedback Lint and Metadata Jobs**: Fast analyzers and metadata checks (such as `misc:mr-gate`, `misc:mr-labeler`, `lint:commit`, and `auto-tag:verify-token`) declare `needs: [{ job: fmt:prepare-pusher, optional: true, artifacts: false }]` to execute in the `lint` stage without downloading artifacts, while `security:gitleaks` downloads `pr-exec` from `fmt:prepare-pusher` (`artifacts: true`).
 3. **JUnit Test Reports**: `lang-go` runs `gotestsum@v1.13.0` to output JUnit XML test reports, populating the **Tests** tab and test summary panel on the GitLab MR interface.
 
 ## Section 6. Replicating on a Self-Hosted GitLab Instance

@@ -45,6 +45,9 @@ func RunValidateTerraform(ctx context.Context, opts TerraformValidateOptions) er
 		}
 		return fmt.Errorf("no terraform layer directories found under %s", rootRel)
 	}
+	if err := ensureTerraformPluginCacheDir(); err != nil {
+		return err
+	}
 
 	var errs []error
 	for _, relLayer := range layers {
@@ -67,24 +70,7 @@ func discoverTerraformDirs(repoPath, scanRoot string) ([]string, error) {
 	absRepo := resolveAbsPath(repoPath)
 	seen := make(map[string]struct{})
 	err = filepath.WalkDir(scanRoot, func(path string, entry fs.DirEntry, walkErr error) error {
-		if walkErr != nil {
-			return walkErr
-		}
-		if entry.IsDir() {
-			if entry.Name() == tfDotDir || entry.Name() == tfTestsDirName {
-				return fs.SkipDir
-			}
-			return nil
-		}
-		if !strings.HasSuffix(entry.Name(), tfFileSuffix) {
-			return nil
-		}
-		rel, relErr := filepath.Rel(absRepo, filepath.Dir(path))
-		if relErr != nil {
-			return relErr
-		}
-		seen[filepath.ToSlash(rel)] = struct{}{}
-		return nil
+		return visitTerraformDir(absRepo, path, entry, walkErr, seen)
 	})
 	if err != nil {
 		return nil, err
@@ -96,6 +82,38 @@ func discoverTerraformDirs(repoPath, scanRoot string) ([]string, error) {
 	}
 	slices.Sort(dirs)
 	return dirs, nil
+}
+
+func visitTerraformDir(absRepo, path string, entry fs.DirEntry, walkErr error, seen map[string]struct{}) error {
+	if walkErr != nil {
+		return walkErr
+	}
+	if entry.IsDir() {
+		if entry.Name() == tfDotDir || entry.Name() == tfTestsDirName {
+			return fs.SkipDir
+		}
+		return nil
+	}
+	if !strings.HasSuffix(entry.Name(), tfFileSuffix) {
+		return nil
+	}
+	rel, err := filepath.Rel(absRepo, filepath.Dir(path))
+	if err != nil {
+		return err
+	}
+	seen[filepath.ToSlash(rel)] = struct{}{}
+	return nil
+}
+
+func ensureTerraformPluginCacheDir() error {
+	cacheDir := strings.TrimSpace(os.Getenv("TF_PLUGIN_CACHE_DIR"))
+	if cacheDir == "" {
+		return nil
+	}
+	if err := os.MkdirAll(cacheDir, 0o700); err != nil {
+		return fmt.Errorf("create terraform plugin cache directory %q: %w", cacheDir, err)
+	}
+	return nil
 }
 
 func runTerraformLayerValidate(ctx context.Context, opts TerraformValidateOptions, repoPath, relLayer string) error {

@@ -55,6 +55,15 @@ lint:python:
       artifacts: true
     - job: fmt:python
       optional: true
+  variables:
+    PIP_CACHE_DIR: '${CI_PROJECT_DIR}/.ci-cache/pip'
+    UV_CACHE_DIR: '${CI_PROJECT_DIR}/.ci-cache/uv'
+  cache:
+    key: 'python-lint-${CI_COMMIT_REF_SLUG}'
+    paths:
+      - .ci-cache/pip/
+      - .ci-cache/uv/
+    policy: pull-push
   script:
     - ./pr-exec lint-python --package-manager "$[[ inputs.package_manager ]]"
 
@@ -75,9 +84,17 @@ test:python:
     - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
     - if: '$CI_COMMIT_TAG'
   variables:
+    PIP_CACHE_DIR: '${CI_PROJECT_DIR}/.ci-cache/pip'
+    UV_CACHE_DIR: '${CI_PROJECT_DIR}/.ci-cache/uv'
     PYTHON_TEST_CMD:
       value: '$[[ inputs.python_test_cmd ]]'
       expand: false
+  cache:
+    key: 'python-test-${CI_COMMIT_REF_SLUG}'
+    paths:
+      - .ci-cache/pip/
+      - .ci-cache/uv/
+    policy: pull-push
   script:
     - >-
       ./pr-exec test-python

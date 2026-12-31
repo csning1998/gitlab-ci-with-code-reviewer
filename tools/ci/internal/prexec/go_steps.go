@@ -18,6 +18,7 @@ const (
 	defaultGoFmtPath      = "./tools"
 	defaultGolangciConfig = "../../.gitlab/golangci.yml"
 	allPackagesPattern    = "./..."
+	gotestsumBinName      = "gotestsum"
 	gotestsumModule       = "gotest.tools/gotestsum@v1.13.0"
 )
 
@@ -81,13 +82,37 @@ func RunTestGo(ctx context.Context, opts GoStepOptions) error {
 	}
 	execFn := resolveExec(opts.Exec)
 	stdout, stderr := resolveWriter(opts.Stdout), resolveWriter(opts.Stderr)
-	if _, lookupErr := resolveLookPath(opts.LookPath)("gotestsum"); lookupErr != nil {
+	gotestsumCmd, found := resolveGotestsumCommand(resolveLookPath(opts.LookPath))
+	if !found {
 		if err := execFn(ctx, workDir, extraEnv, stdout, stderr, "go", "install", gotestsumModule); err != nil {
 			return err
 		}
+		gotestsumCmd = resolveInstalledGotestsumPath()
 	}
 	return execFn(ctx, workDir, extraEnv, stdout, stderr,
-		"gotestsum", "--junitfile", "report.xml", "--", "-coverprofile=coverage.out", allPackagesPattern)
+		gotestsumCmd, "--junitfile", "report.xml", "--", "-coverprofile=coverage.out", allPackagesPattern)
+}
+
+func resolveInstalledGotestsumPath() string {
+	if gopath := strings.TrimSpace(os.Getenv("GOPATH")); gopath != "" {
+		return filepath.Join(gopath, "bin", gotestsumBinName)
+	}
+	return gotestsumBinName
+}
+
+func resolveGotestsumCommand(lookPath LookPathFunc) (string, bool) {
+	if _, err := lookPath(gotestsumBinName); err == nil {
+		return gotestsumBinName, true
+	}
+	gopath := strings.TrimSpace(os.Getenv("GOPATH"))
+	if gopath == "" {
+		return gotestsumBinName, false
+	}
+	candidate := filepath.Join(gopath, "bin", gotestsumBinName)
+	if info, err := os.Stat(candidate); err == nil && !info.IsDir() && info.Mode()&0o111 != 0 {
+		return candidate, true
+	}
+	return gotestsumBinName, false
 }
 
 func prepareGoCommand(ctx context.Context, opts GoStepOptions) (string, []string, error) {

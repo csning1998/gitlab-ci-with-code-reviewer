@@ -2,11 +2,16 @@
 package fmtpush
 
 import (
+	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/go-git/go-git/v5"
 	"github.com/go-git/go-git/v5/config"
+	"github.com/go-git/go-git/v5/plumbing/format/gitignore"
 	"github.com/go-git/go-git/v5/plumbing/object"
 	"github.com/go-git/go-git/v5/plumbing/transport/http"
 
@@ -15,6 +20,64 @@ import (
 
 // JobTokenUsername is the HTTP basic auth username which GitLab pairs with CI_JOB_TOKEN.
 const JobTokenUsername = "gitlab-ci-token"
+
+var localCIExcludePatterns = []string{
+	".ci-cache/",
+	"/pr-exec",
+	"/fmt-commit-pusher",
+}
+
+func ensureLocalCIExcludes(repoPath string) error {
+	excludePath := filepath.Join(repoPath, ".git", "info", "exclude")
+	data, err := os.ReadFile(excludePath)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("failed to read local exclude file %q: %w", excludePath, err)
+	}
+
+	present := make(map[string]struct{})
+	for _, line := range strings.Split(string(data), "\n") {
+		present[strings.TrimSpace(line)] = struct{}{}
+	}
+
+	var missing []string
+	for _, pattern := range localCIExcludePatterns {
+		if _, ok := present[pattern]; !ok {
+			missing = append(missing, pattern)
+		}
+	}
+	if len(missing) == 0 {
+		return nil
+	}
+
+	if err := os.MkdirAll(filepath.Dir(excludePath), 0o755); err != nil {
+		return fmt.Errorf("failed to create exclude directory for %q: %w", excludePath, err)
+	}
+
+	var buf strings.Builder
+	buf.Write(data)
+	if len(data) > 0 && data[len(data)-1] != '\n' {
+		buf.WriteByte('\n')
+	}
+	for _, pattern := range missing {
+		buf.WriteString(pattern)
+		buf.WriteByte('\n')
+	}
+	if err := os.WriteFile(excludePath, []byte(buf.String()), 0o644); err != nil {
+		return fmt.Errorf("failed to write local exclude file %q: %w", excludePath, err)
+	}
+	return nil
+}
+
+func applyLocalCIExcludes(repoPath string, worktree *git.Worktree) error {
+	if err := ensureLocalCIExcludes(repoPath); err != nil {
+		return err
+	}
+	// go-git v5.19.2 BoundOS rejects ".git/info/exclude" in ReadPatterns; mirror patterns into worktree.Excludes.
+	for _, pattern := range localCIExcludePatterns {
+		worktree.Excludes = append(worktree.Excludes, gitignore.ParsePattern(pattern, nil))
+	}
+	return nil
+}
 
 // DetectWorktreeModifications reports whether the repository working tree contains
 // modifications or untracked files relative to the index and HEAD.
@@ -26,6 +89,9 @@ func DetectWorktreeModifications(repoPath string) (bool, error) {
 	worktree, err := repo.Worktree()
 	if err != nil {
 		return false, fmt.Errorf("failed to retrieve working tree: %w", err)
+	}
+	if err := applyLocalCIExcludes(repoPath, worktree); err != nil {
+		return false, err
 	}
 	status, err := worktree.Status()
 	if err != nil {
@@ -45,6 +111,9 @@ func CommitAndPush(repoPath, message, branch, remoteURL, username, password stri
 	worktree, err := repo.Worktree()
 	if err != nil {
 		return fmt.Errorf("failed to retrieve working tree: %w", err)
+	}
+	if err := applyLocalCIExcludes(repoPath, worktree); err != nil {
+		return err
 	}
 
 	if err := worktree.AddWithOptions(&git.AddOptions{All: true}); err != nil {

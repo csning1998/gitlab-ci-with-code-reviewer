@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"os"
 	"path/filepath"
 	"reflect"
 	"testing"
@@ -176,9 +177,20 @@ func TestRunTestGo(t *testing.T) {
 	repoDir := t.TempDir()
 	wantDir := filepath.Join(repoDir, "tools/ci")
 	wantGitConfig := []string{"config", "--global", "url.https://gitlab-ci-token:job-tok@gitlab.example/.insteadOf", "https://gitlab.example/"}
+	cachedGOPATH := t.TempDir()
+	cachedGotestsum := filepath.Join(cachedGOPATH, "bin", "gotestsum")
+	if err := os.MkdirAll(filepath.Dir(cachedGotestsum), 0o700); err != nil {
+		t.Fatalf("MkdirAll(%q) failed: %v", filepath.Dir(cachedGotestsum), err)
+	}
+	if err := os.WriteFile(cachedGotestsum, []byte("#!/bin/sh\n"), 0o700); err != nil {
+		t.Fatalf("WriteFile(%q) failed: %v", cachedGotestsum, err)
+	}
+	emptyGOPATH := t.TempDir()
+	installedGotestsum := filepath.Join(emptyGOPATH, "bin", "gotestsum")
 
 	tests := []struct {
 		name      string
+		gopath    string
 		missing   []string
 		wantCalls []recordedCall
 	}{
@@ -198,6 +210,25 @@ func TestRunTestGo(t *testing.T) {
 				{dir: wantDir, env: []string{"GOPRIVATE=gitlab.example/group/*"}, name: "gotestsum", args: []string{"--junitfile", "report.xml", "--", "-coverprofile=coverage.out", "./..."}},
 			},
 		},
+		{
+			name:    "reuses cached gotestsum under GOPATH bin",
+			gopath:  cachedGOPATH,
+			missing: []string{"gotestsum"},
+			wantCalls: []recordedCall{
+				{dir: repoDir, name: "git", args: wantGitConfig},
+				{dir: wantDir, env: []string{"GOPRIVATE=gitlab.example/group/*"}, name: cachedGotestsum, args: []string{"--junitfile", "report.xml", "--", "-coverprofile=coverage.out", "./..."}},
+			},
+		},
+		{
+			name:    "runs installed gotestsum under GOPATH bin when PATH lacks GOPATH bin",
+			gopath:  emptyGOPATH,
+			missing: []string{"gotestsum"},
+			wantCalls: []recordedCall{
+				{dir: repoDir, name: "git", args: wantGitConfig},
+				{dir: wantDir, env: []string{"GOPRIVATE=gitlab.example/group/*"}, name: "go", args: []string{"install", "gotest.tools/gotestsum@v1.13.0"}},
+				{dir: wantDir, env: []string{"GOPRIVATE=gitlab.example/group/*"}, name: installedGotestsum, args: []string{"--junitfile", "report.xml", "--", "-coverprofile=coverage.out", "./..."}},
+			},
+		},
 	}
 
 	for _, tc := range tests {
@@ -206,6 +237,7 @@ func TestRunTestGo(t *testing.T) {
 			t.Setenv("CI_SERVER_HOST", "gitlab.example")
 			t.Setenv("CI_PROJECT_ROOT_NAMESPACE", "group")
 			t.Setenv("GOPRIVATE", "")
+			t.Setenv("GOPATH", tc.gopath)
 			var calls []recordedCall
 			err := RunTestGo(context.Background(), GoStepOptions{
 				RepoPath: repoDir,
