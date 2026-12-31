@@ -38,7 +38,9 @@ spec:
       description: 'Optional collection directory containing galaxy.yml for dependency installation.'
     ansible_test_dir:
       default: 'ansible/tests'
-      description: 'Directory searched recursively for test_*.yaml or test_*.yml playbooks (excluding tasks/, integration/, and sanity/).'
+      description: >-
+        Directory searched recursively for test_*.yaml or test_*.yml playbooks
+        (excluding tasks/, integration/, and sanity/).
     ansible_test_allow_empty:
       type: boolean
       default: false
