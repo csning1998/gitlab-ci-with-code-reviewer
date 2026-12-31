@@ -84,11 +84,15 @@ func RunTestAnsible(ctx context.Context, opts AnsibleTestOptions) error {
 }
 
 func discoverAnsibleTestPlaybooks(testDir string) ([]string, error) {
-	if _, err := os.Stat(testDir); err != nil {
+	info, err := os.Stat(testDir)
+	if err != nil {
 		return nil, err
 	}
+	if !info.IsDir() {
+		return nil, fmt.Errorf("ansible test path %q is not a directory", testDir)
+	}
 	var playbooks []string
-	err := filepath.WalkDir(testDir, func(path string, entry fs.DirEntry, walkErr error) error {
+	err = filepath.WalkDir(testDir, func(path string, entry fs.DirEntry, walkErr error) error {
 		if walkErr != nil {
 			return walkErr
 		}

@@ -209,6 +209,8 @@ func TestRunTestAnsible_EmptyAndErrorCases(t *testing.T) {
 		{name: "allows empty when no matching playbooks exist", repo: emptyRepo, testDir: "ansible/tests", allowEmpty: true},
 		{name: "rejects missing test dir when allow empty false", repo: emptyRepo, testDir: "missing", wantErrs: []string{"no ansible test"}},
 		{name: "rejects empty test dir when allow empty false", repo: emptyRepo, testDir: "ansible/tests", wantErrs: []string{"no ansible test"}},
+		{name: "rejects non-directory test path even when allow empty true", repo: emptyRepo, testDir: "ansible/tests/helper.yaml", allowEmpty: true, wantErrs: []string{"not a directory"}},
+		{name: "rejects regular playbook file as test dir", repo: failingRepo, testDir: "ansible/tests/test_a.yaml", wantErrs: []string{"not a directory"}},
 		{name: "rejects malformed galaxy yaml", repo: badGalaxyRepo, testDir: "ansible/tests", collectionDir: "ansible/collection", wantErrs: []string{"galaxy.yml"}},
 		{
 			name:          "propagates galaxy install error without running playbooks",
