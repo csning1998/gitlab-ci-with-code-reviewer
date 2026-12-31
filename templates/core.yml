@@ -154,6 +154,7 @@ misc:mr-gate:
   needs:
     - job: fmt:prepare-pusher
       optional: true
+      artifacts: false
   variables:
     MAX_DESCRIPTION_CHARS: '$[[ inputs.max_description_chars ]]'
   rules:
@@ -167,7 +168,10 @@ misc:mr-labeler:
   stage: lint
   image: '$[[ inputs.reviewer_image ]]'
   interruptible: true
-  needs: []
+  needs:
+    - job: fmt:prepare-pusher
+      optional: true
+      artifacts: false
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
   script:
@@ -180,6 +184,7 @@ lint:commit:
   needs:
     - job: fmt:prepare-pusher
       optional: true
+      artifacts: false
   variables:
     GIT_DEPTH: 0
   rules:
@@ -212,11 +217,6 @@ security:sonarqube:
   image:
     name: '$[[ inputs.sonar_scanner_image ]]'
     entrypoint: ['']
-  needs:
-    - job: fmt:prepare-pusher
-      artifacts: true
-    - job: test:go
-      optional: true
   interruptible: true
   allow_failure: true
   variables:
