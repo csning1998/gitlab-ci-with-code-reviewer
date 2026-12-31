@@ -21,16 +21,17 @@ type ciJobNeed struct {
 }
 
 type ciJobContract struct {
-	Stage         string
-	NeedsPresent  bool
-	Needs         []ciJobNeed
-	PullPolicy    []string
-	Interruptible *bool
-	Variables     map[string]string
-	Cache         []ciCacheContract
-	Image         string
-	BeforeScript  []string
-	Script        []string
+	Stage                 string
+	NeedsPresent          bool
+	Needs                 []ciJobNeed
+	HasTopLevelPullPolicy bool
+	PullPolicy            []string
+	Interruptible         *bool
+	Variables             map[string]string
+	Cache                 []ciCacheContract
+	Image                 string
+	BeforeScript          []string
+	Script                []string
 }
 
 type ciCacheContract struct {
@@ -55,7 +56,7 @@ func (c *ciJobContract) UnmarshalYAML(node *yaml.Node) error {
 				return err
 			}
 		case "pull_policy":
-			c.PullPolicy = decodeStringOrList(val)
+			c.HasTopLevelPullPolicy = true
 		case "interruptible":
 			var b bool
 			if err := val.Decode(&b); err == nil {
@@ -68,7 +69,7 @@ func (c *ciJobContract) UnmarshalYAML(node *yaml.Node) error {
 				return err
 			}
 		case "image":
-			c.Image = decodeImageName(val)
+			c.Image, c.PullPolicy = decodeImage(val)
 		case "before_script":
 			c.BeforeScript = decodeStringOrList(val)
 		case "script":
@@ -135,17 +136,24 @@ func decodeCaches(node *yaml.Node, out *[]ciCacheContract) error {
 	return nil
 }
 
-func decodeImageName(node *yaml.Node) string {
+func decodeImage(node *yaml.Node) (string, []string) {
 	if node.Kind == yaml.ScalarNode {
-		return node.Value
+		return node.Value, nil
 	}
-	var obj struct {
-		Name string `yaml:"name"`
+	if node.Kind != yaml.MappingNode {
+		return "", nil
 	}
-	if err := node.Decode(&obj); err == nil {
-		return obj.Name
+	var name string
+	var policy []string
+	for i := 0; i < len(node.Content)-1; i += 2 {
+		switch node.Content[i].Value {
+		case "name":
+			name = node.Content[i+1].Value
+		case "pull_policy":
+			policy = decodeStringOrList(node.Content[i+1])
+		}
 	}
-	return ""
+	return name, policy
 }
 
 func loadCIJobs(t *testing.T, relPath string) map[string]ciJobContract {
@@ -285,14 +293,25 @@ func TestCoreTemplateDAGContracts(t *testing.T) {
 			"auto-tag:verify-token",
 		}
 		for _, jobName := range edgeConsumers {
-			job, ok := rootJobs[jobName]
-			if !ok {
-				t.Errorf(".gitlab-ci.yml missing :edge override job %q", jobName)
-				continue
-			}
-			if len(job.PullPolicy) != 1 || job.PullPolicy[0] != "always" {
-				t.Errorf(".gitlab-ci.yml %q pull_policy = %v, want [\"always\"]", jobName, job.PullPolicy)
-			}
+			assertEdgeImagePullPolicyAlways(t, jobName, rootJobs)
 		}
 	})
+}
+
+func assertEdgeImagePullPolicyAlways(t *testing.T, jobName string, rootJobs map[string]ciJobContract) {
+	t.Helper()
+	job, ok := rootJobs[jobName]
+	if !ok {
+		t.Errorf(".gitlab-ci.yml missing :edge override job %q", jobName)
+		return
+	}
+	if job.HasTopLevelPullPolicy {
+		t.Errorf(".gitlab-ci.yml %q must nest pull_policy under image:, not at job root", jobName)
+	}
+	if job.Image == "" {
+		t.Errorf(".gitlab-ci.yml %q must set image.name when overriding image.pull_policy", jobName)
+	}
+	if len(job.PullPolicy) != 1 || job.PullPolicy[0] != "always" {
+		t.Errorf(".gitlab-ci.yml %q image.pull_policy = %v, want [\"always\"]", jobName, job.PullPolicy)
+	}
 }

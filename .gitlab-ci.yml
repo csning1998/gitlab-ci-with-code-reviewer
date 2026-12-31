@@ -81,29 +81,44 @@ build:reviewer-image:
         buildah push "$IMAGE:edge"
       fi
 
+# Repeat image.name here since GitLab CI requires pull_policy under image:, not at job root.
 fmt:prepare-pusher:
-  pull_policy: always
+  image:
+    name: "registry.gitlab.com/csning1998-lab/gitlab-ci-with-code-reviewer/reviewer:edge"
+    pull_policy: always
   needs:
     - job: build:reviewer-image
       optional: true
 
 misc:mr-gate:
-  pull_policy: always
+  image:
+    name: "registry.gitlab.com/csning1998-lab/gitlab-ci-with-code-reviewer/reviewer:edge"
+    pull_policy: always
 
 misc:mr-labeler:
-  pull_policy: always
+  image:
+    name: "registry.gitlab.com/csning1998-lab/gitlab-ci-with-code-reviewer/reviewer:edge"
+    pull_policy: always
 
 lint:commit:
-  pull_policy: always
+  image:
+    name: "registry.gitlab.com/csning1998-lab/gitlab-ci-with-code-reviewer/reviewer:edge"
+    pull_policy: always
 
 review:code:
-  pull_policy: always
+  image:
+    name: "registry.gitlab.com/csning1998-lab/gitlab-ci-with-code-reviewer/reviewer:edge"
+    pull_policy: always
 
 auto-tag:
-  pull_policy: always
+  image:
+    name: "$CI_REGISTRY_IMAGE/reviewer:edge"
+    pull_policy: always
 
 auto-tag:verify-token:
-  pull_policy: always
+  image:
+    name: "$CI_REGISTRY_IMAGE/reviewer:edge"
+    pull_policy: always
 
 security:trivy-image:
   stage: security
