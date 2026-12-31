@@ -23,7 +23,7 @@ spec:
     enable_ansible_test:
       type: boolean
       default: false
-      description: 'Enables opt-in test:ansible to run top-level test playbooks.'
+      description: 'Enables opt-in test:ansible to run discovered test playbooks recursively.'
     ansible_test_image:
       default: 'python:3.13-alpine'
       description: 'Python image used to install ansible-core and run test:ansible.'
@@ -38,7 +38,7 @@ spec:
       description: 'Optional collection directory containing galaxy.yml for dependency installation.'
     ansible_test_dir:
       default: 'ansible/tests'
-      description: 'Directory containing top-level test_*.yaml or test_*.yml playbooks.'
+      description: 'Directory searched recursively for test_*.yaml or test_*.yml playbooks (excluding tasks/, integration/, and sanity/).'
     ansible_test_allow_empty:
       type: boolean
       default: false

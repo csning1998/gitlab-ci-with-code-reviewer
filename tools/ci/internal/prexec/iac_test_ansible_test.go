@@ -27,7 +27,10 @@ func setupAnsibleTestFixture(t *testing.T, galaxyYAML string, withCollectionCfg 
 	writeFixtureFile(t, filepath.Join(repoDir, "ansible", "tests", "test_b.yml"), 0o644)
 	writeFixtureFile(t, filepath.Join(repoDir, "ansible", "tests", "test_a.yaml"), 0o644)
 	writeFixtureFile(t, filepath.Join(repoDir, "ansible", "tests", "helper.yaml"), 0o644)
-	writeFixtureFile(t, filepath.Join(repoDir, "ansible", "tests", "nested", "test_ignored.yaml"), 0o644)
+	writeFixtureFile(t, filepath.Join(repoDir, "ansible", "tests", "nested", "test_nested.yaml"), 0o644)
+	writeFixtureFile(t, filepath.Join(repoDir, "ansible", "tests", "tasks", "test_fixture.yaml"), 0o644)
+	writeFixtureFile(t, filepath.Join(repoDir, "ansible", "tests", "integration", "targets", "sample", "test_live.yaml"), 0o644)
+	writeFixtureFile(t, filepath.Join(repoDir, "ansible", "tests", "sanity", "test_sanity.yaml"), 0o644)
 	if galaxyYAML != "" {
 		writeContentFile(t, filepath.Join(repoDir, "ansible", "collection", "galaxy.yml"), galaxyYAML)
 	}
@@ -157,6 +160,7 @@ func assertAnsibleTestCalls(t *testing.T, calls []recordedCall, want ansibleCall
 		offset = 1
 	}
 	wantPlaybooks := []recordedCall{
+		{dir: want.repo, env: want.wantEnv, name: "ansible-playbook", args: []string{filepath.Join(want.repo, "ansible", "tests", "nested", "test_nested.yaml")}},
 		{dir: want.repo, env: want.wantEnv, name: "ansible-playbook", args: []string{filepath.Join(want.repo, "ansible", "tests", "test_a.yaml")}},
 		{dir: want.repo, env: want.wantEnv, name: "ansible-playbook", args: []string{filepath.Join(want.repo, "ansible", "tests", "test_b.yml")}},
 	}
@@ -221,8 +225,8 @@ func TestRunTestAnsible_EmptyAndErrorCases(t *testing.T) {
 			testDir:       "ansible/tests",
 			failName:      "ansible-playbook",
 			failSubstr:    "playbook boom",
-			wantErrs:      []string{"test_a.yaml", "playbook boom"},
-			wantPlaybooks: 2,
+			wantErrs:      []string{"test_nested.yaml", "playbook boom"},
+			wantPlaybooks: 3,
 		},
 	}
 
