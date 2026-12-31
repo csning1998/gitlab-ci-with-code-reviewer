@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -47,7 +48,7 @@ type galaxyRequirementsFile struct {
 	Collections []galaxyRequirement `yaml:"collections"`
 }
 
-// RunTestAnsible installs declared collection dependencies and runs top-level test playbooks.
+// RunTestAnsible installs declared collection dependencies and runs discovered test playbooks recursively.
 func RunTestAnsible(ctx context.Context, opts AnsibleTestOptions) error {
 	repoPath := resolveRepoPath(opts.RepoPath)
 	absRepo := resolveAbsPath(repoPath)
@@ -83,19 +84,44 @@ func RunTestAnsible(ctx context.Context, opts AnsibleTestOptions) error {
 }
 
 func discoverAnsibleTestPlaybooks(testDir string) ([]string, error) {
-	entries, err := os.ReadDir(testDir)
+	info, err := os.Stat(testDir)
 	if err != nil {
 		return nil, err
 	}
+	if !info.IsDir() {
+		return nil, fmt.Errorf("ansible test path %q is not a directory", testDir)
+	}
 	var playbooks []string
-	for _, entry := range entries {
-		if entry.IsDir() || !isAnsibleTestPlaybook(entry.Name()) {
-			continue
+	err = filepath.WalkDir(testDir, func(path string, entry fs.DirEntry, walkErr error) error {
+		if walkErr != nil {
+			return walkErr
 		}
-		playbooks = append(playbooks, filepath.Join(testDir, entry.Name()))
+		if entry.IsDir() {
+			if path != testDir && shouldSkipAnsibleTestDir(entry.Name()) {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if !isAnsibleTestPlaybook(entry.Name()) {
+			return nil
+		}
+		playbooks = append(playbooks, path)
+		return nil
+	})
+	if err != nil {
+		return nil, err
 	}
 	slices.Sort(playbooks)
 	return playbooks, nil
+}
+
+func shouldSkipAnsibleTestDir(name string) bool {
+	switch name {
+	case "tasks", "integration", "sanity":
+		return true
+	default:
+		return false
+	}
 }
 
 func isAnsibleTestPlaybook(name string) bool {

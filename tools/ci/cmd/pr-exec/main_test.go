@@ -28,6 +28,7 @@ var allSubcommands = []string{
 	"fmt-terraform",
 	"security-checkov-terraform",
 	"test-terraform",
+	"validate-terraform",
 	"fmt-packer",
 	"lint-ansible",
 	"security-checkov-ansible",
