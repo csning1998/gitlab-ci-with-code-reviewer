@@ -29,6 +29,8 @@ type ciJobContract struct {
 	Variables     map[string]string
 	Cache         []ciCacheContract
 	Image         string
+	BeforeScript  []string
+	Script        []string
 }
 
 type ciCacheContract struct {
@@ -67,6 +69,10 @@ func (c *ciJobContract) UnmarshalYAML(node *yaml.Node) error {
 			}
 		case "image":
 			c.Image = decodeImageName(val)
+		case "before_script":
+			c.BeforeScript = decodeStringOrList(val)
+		case "script":
+			c.Script = decodeStringOrList(val)
 		}
 	}
 	return nil

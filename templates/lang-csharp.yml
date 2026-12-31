@@ -47,10 +47,17 @@ fmt:csharp:
 lint:csharp:
   extends: .csharp-base
   stage: lint
+  variables:
+    NUGET_PACKAGES: '${CI_PROJECT_DIR}/.ci-cache/nuget'
+  cache:
+    key: 'csharp-nuget-${CI_COMMIT_REF_SLUG}'
+    paths:
+      - .ci-cache/nuget/
+    policy: pull
   needs:
     - job: fmt:prepare-pusher
       artifacts: true
-    - job: fmt:csharp
+    - job: build:csharp
       optional: true
   script:
     - ./pr-exec lint-csharp --dir "$[[ inputs.csharp_dir ]]"
@@ -58,6 +65,13 @@ lint:csharp:
 build:csharp:
   extends: .csharp-base
   stage: build
+  variables:
+    NUGET_PACKAGES: '${CI_PROJECT_DIR}/.ci-cache/nuget'
+  cache:
+    key: 'csharp-nuget-${CI_COMMIT_REF_SLUG}'
+    paths:
+      - .ci-cache/nuget/
+    policy: pull-push
   needs:
     - job: fmt:prepare-pusher
       artifacts: true
@@ -72,6 +86,13 @@ build:csharp:
 test:csharp:
   extends: .csharp-base
   stage: test
+  variables:
+    NUGET_PACKAGES: '${CI_PROJECT_DIR}/.ci-cache/nuget'
+  cache:
+    key: 'csharp-nuget-${CI_COMMIT_REF_SLUG}'
+    paths:
+      - .ci-cache/nuget/
+    policy: pull
   needs:
     - job: fmt:prepare-pusher
       artifacts: true

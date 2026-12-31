@@ -49,10 +49,18 @@ fmt:rust:
 lint:rust:
   extends: .rust-base
   stage: lint
+  variables:
+    CARGO_HOME: '${CI_PROJECT_DIR}/.ci-cache/cargo'
+  cache:
+    key: 'rust-cargo-${CI_COMMIT_REF_SLUG}'
+    paths:
+      - .ci-cache/cargo/registry/
+      - .ci-cache/cargo/git/
+    policy: pull
   needs:
     - job: fmt:prepare-pusher
       artifacts: true
-    - job: fmt:rust
+    - job: build:rust
       optional: true
   script:
     - >-
@@ -63,6 +71,14 @@ lint:rust:
 build:rust:
   extends: .rust-base
   stage: build
+  variables:
+    CARGO_HOME: '${CI_PROJECT_DIR}/.ci-cache/cargo'
+  cache:
+    key: 'rust-cargo-${CI_COMMIT_REF_SLUG}'
+    paths:
+      - .ci-cache/cargo/registry/
+      - .ci-cache/cargo/git/
+    policy: pull-push
   needs:
     - job: fmt:prepare-pusher
       artifacts: true
@@ -74,6 +90,14 @@ build:rust:
 test:rust:
   extends: .rust-base
   stage: test
+  variables:
+    CARGO_HOME: '${CI_PROJECT_DIR}/.ci-cache/cargo'
+  cache:
+    key: 'rust-cargo-${CI_COMMIT_REF_SLUG}'
+    paths:
+      - .ci-cache/cargo/registry/
+      - .ci-cache/cargo/git/
+    policy: pull
   needs:
     - job: fmt:prepare-pusher
       artifacts: true

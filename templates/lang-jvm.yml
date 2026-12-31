@@ -75,12 +75,20 @@ lint:jvm:
   needs:
     - job: fmt:prepare-pusher
       artifacts: true
-    - job: fmt:jvm
+    - job: build:jvm
       optional: true
   variables:
+    MAVEN_OPTS: '-Dmaven.repo.local=${CI_PROJECT_DIR}/.ci-cache/m2/repository'
+    GRADLE_USER_HOME: '${CI_PROJECT_DIR}/.ci-cache/gradle'
     JVM_LINT_CMD:
       value: '$[[ inputs.jvm_lint_cmd ]]'
       expand: false
+  cache:
+    key: 'jvm-deps-${CI_COMMIT_REF_SLUG}'
+    paths:
+      - .ci-cache/m2/repository/
+      - .ci-cache/gradle/caches/
+    policy: pull
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $JVM_LINT_CMD != ""'
       changes: $[[ inputs.jvm_globs ]]
@@ -90,6 +98,15 @@ lint:jvm:
 build:jvm:
   extends: .jvm-base
   stage: build
+  variables:
+    MAVEN_OPTS: '-Dmaven.repo.local=${CI_PROJECT_DIR}/.ci-cache/m2/repository'
+    GRADLE_USER_HOME: '${CI_PROJECT_DIR}/.ci-cache/gradle'
+  cache:
+    key: 'jvm-deps-${CI_COMMIT_REF_SLUG}'
+    paths:
+      - .ci-cache/m2/repository/
+      - .ci-cache/gradle/caches/
+    policy: pull-push
   needs:
     - job: fmt:prepare-pusher
       artifacts: true
@@ -101,6 +118,15 @@ build:jvm:
 test:jvm:
   extends: .jvm-base
   stage: test
+  variables:
+    MAVEN_OPTS: '-Dmaven.repo.local=${CI_PROJECT_DIR}/.ci-cache/m2/repository'
+    GRADLE_USER_HOME: '${CI_PROJECT_DIR}/.ci-cache/gradle'
+  cache:
+    key: 'jvm-deps-${CI_COMMIT_REF_SLUG}'
+    paths:
+      - .ci-cache/m2/repository/
+      - .ci-cache/gradle/caches/
+    policy: pull
   needs:
     - job: fmt:prepare-pusher
       artifacts: true

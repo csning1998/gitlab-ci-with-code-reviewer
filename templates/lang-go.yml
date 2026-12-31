@@ -48,6 +48,17 @@ build:go:
       optional: true
   variables:
     GOPRIVATE: '${CI_SERVER_HOST}/${CI_PROJECT_ROOT_NAMESPACE}/*'
+    GOPATH: '${CI_PROJECT_DIR}/.ci-cache/go'
+    GOCACHE: '${CI_PROJECT_DIR}/.ci-cache/go/build'
+  cache:
+    - key: 'go-mod-${CI_COMMIT_REF_SLUG}'
+      paths:
+        - .ci-cache/go/pkg/mod/
+      policy: pull-push
+    - key: 'go-build-${CI_COMMIT_REF_SLUG}'
+      paths:
+        - .ci-cache/go/build/
+      policy: pull-push
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
       changes: $[[ inputs.go_globs ]]
@@ -65,6 +76,17 @@ test:go:
   interruptible: true
   variables:
     GOPRIVATE: '${CI_SERVER_HOST}/${CI_PROJECT_ROOT_NAMESPACE}/*'
+    GOPATH: '${CI_PROJECT_DIR}/.ci-cache/go'
+    GOCACHE: '${CI_PROJECT_DIR}/.ci-cache/go/build'
+  cache:
+    - key: 'go-mod-${CI_COMMIT_REF_SLUG}'
+      paths:
+        - .ci-cache/go/pkg/mod/
+      policy: pull
+    - key: 'go-bin-${CI_COMMIT_REF_SLUG}'
+      paths:
+        - .ci-cache/go/bin/
+      policy: pull-push
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
       changes: $[[ inputs.go_globs ]]
@@ -88,6 +110,17 @@ lint:go:
   interruptible: true
   variables:
     GOPRIVATE: '${CI_SERVER_HOST}/${CI_PROJECT_ROOT_NAMESPACE}/*'
+    GOPATH: '${CI_PROJECT_DIR}/.ci-cache/go'
+    GOLANGCI_LINT_CACHE: '${CI_PROJECT_DIR}/.ci-cache/golangci-lint'
+  cache:
+    - key: 'go-mod-${CI_COMMIT_REF_SLUG}'
+      paths:
+        - .ci-cache/go/pkg/mod/
+      policy: pull
+    - key: 'golangci-lint-${CI_COMMIT_REF_SLUG}'
+      paths:
+        - .ci-cache/golangci-lint/
+      policy: pull-push
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
       changes: $[[ inputs.go_globs ]]
