@@ -185,6 +185,8 @@ func TestRunTestGo(t *testing.T) {
 	if err := os.WriteFile(cachedGotestsum, []byte("#!/bin/sh\n"), 0o700); err != nil {
 		t.Fatalf("WriteFile(%q) failed: %v", cachedGotestsum, err)
 	}
+	emptyGOPATH := t.TempDir()
+	installedGotestsum := filepath.Join(emptyGOPATH, "bin", "gotestsum")
 
 	tests := []struct {
 		name      string
@@ -215,6 +217,16 @@ func TestRunTestGo(t *testing.T) {
 			wantCalls: []recordedCall{
 				{dir: repoDir, name: "git", args: wantGitConfig},
 				{dir: wantDir, env: []string{"GOPRIVATE=gitlab.example/group/*"}, name: cachedGotestsum, args: []string{"--junitfile", "report.xml", "--", "-coverprofile=coverage.out", "./..."}},
+			},
+		},
+		{
+			name:    "runs installed gotestsum under GOPATH bin when PATH lacks GOPATH bin",
+			gopath:  emptyGOPATH,
+			missing: []string{"gotestsum"},
+			wantCalls: []recordedCall{
+				{dir: repoDir, name: "git", args: wantGitConfig},
+				{dir: wantDir, env: []string{"GOPRIVATE=gitlab.example/group/*"}, name: "go", args: []string{"install", "gotest.tools/gotestsum@v1.13.0"}},
+				{dir: wantDir, env: []string{"GOPRIVATE=gitlab.example/group/*"}, name: installedGotestsum, args: []string{"--junitfile", "report.xml", "--", "-coverprofile=coverage.out", "./..."}},
 			},
 		},
 	}

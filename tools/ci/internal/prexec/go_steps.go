@@ -87,9 +87,17 @@ func RunTestGo(ctx context.Context, opts GoStepOptions) error {
 		if err := execFn(ctx, workDir, extraEnv, stdout, stderr, "go", "install", gotestsumModule); err != nil {
 			return err
 		}
+		gotestsumCmd = resolveInstalledGotestsumPath()
 	}
 	return execFn(ctx, workDir, extraEnv, stdout, stderr,
 		gotestsumCmd, "--junitfile", "report.xml", "--", "-coverprofile=coverage.out", allPackagesPattern)
+}
+
+func resolveInstalledGotestsumPath() string {
+	if gopath := strings.TrimSpace(os.Getenv("GOPATH")); gopath != "" {
+		return filepath.Join(gopath, "bin", gotestsumBinName)
+	}
+	return gotestsumBinName
 }
 
 func resolveGotestsumCommand(lookPath LookPathFunc) (string, bool) {
