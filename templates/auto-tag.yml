@@ -16,8 +16,7 @@ spec:
         with an empty name and dir "." reproduces single, whole-repository tagging.
 ---
 # Creates Semantic Version tags from Conventional Commit headers through the GitLab REST API (gitlab-org/gitlab#569187).
-# TAG_PUSH_TOKEN has fine-grained permissions limited to Repository Tag Create and Read,
-# and a token with legacy scopes is prohibited.
+# TAG_PUSH_TOKEN requires fine-grained Repository Tag Create and Read permissions; legacy scopes are disallowed.
 auto-tag:
   stage: '$[[ inputs.stage ]]'
   image: '$[[ inputs.reviewer_image ]]'
