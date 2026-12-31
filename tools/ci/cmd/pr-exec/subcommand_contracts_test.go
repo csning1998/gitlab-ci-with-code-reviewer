@@ -146,6 +146,17 @@ func TestRunIaCTestStep_Contract(t *testing.T) {
 			wantCode: 0,
 		},
 		{
+			name:     "validate-terraform rejects missing dir when allow-empty is false",
+			args:     []string{"validate-terraform", "--repo=" + emptyDir, "--dir=missing", "--allow-empty=false"},
+			wantCode: 1,
+			wantErr:  "no terraform layer",
+		},
+		{
+			name:     "validate-terraform allows missing dir when allow-empty is true",
+			args:     []string{"validate-terraform", "--repo=" + emptyDir, "--dir=missing", "--allow-empty=true"},
+			wantCode: 0,
+		},
+		{
 			name:     "test-ansible rejects missing dir when allow-empty is false",
 			args:     []string{"test-ansible", "--repo=" + emptyDir, "--test-dir=missing", "--allow-empty=false"},
 			wantCode: 1,

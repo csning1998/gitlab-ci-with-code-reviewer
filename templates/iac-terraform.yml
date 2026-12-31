@@ -13,14 +13,18 @@ spec:
     checkov_skip:
       default: 'CKV_GIT_1,CKV_GLB_1,CKV_GLB_3,CKV_GLB_4'
       description: 'Comma-separated check IDs to skip; tune per project.'
-    terraform_globs:
-      type: array
-      default: ['**/*.tf', '**/*.hcl', '**/*.tfvars', '**/*.tofu', '**/*.tftest.json']
-      description: 'rules:changes globs gating the fmt, test, and checkov jobs.'
     enable_terraform_test:
       type: boolean
       default: true
       description: 'Enables test:terraform to run terraform test across discovered modules.'
+    enable_terraform_validate:
+      type: boolean
+      default: true
+      description: 'Enables validate:terraform to run init -backend=false and validate across discovered layer directories.'
+    terraform_globs:
+      type: array
+      default: ['**/*.tf', '**/*.hcl', '**/*.tfvars', '**/*.tofu', '**/*.tftest.json']
+      description: 'rules:changes globs gating the fmt, test, and checkov jobs.'
     terraform_test_dir:
       default: 'terraform'
       description: 'Root directory scanned for *.tftest.hcl and *.tftest.json suites.'
@@ -32,6 +36,13 @@ spec:
       type: boolean
       default: false
       description: 'Runs test:terraform on every MR pipeline without path filters.'
+    terraform_validate_dir:
+      default: 'terraform/layers'
+      description: 'Root directory scanned for Terraform layer directories.'
+    terraform_validate_allow_empty:
+      type: boolean
+      default: true
+      description: 'Allows validate:terraform to succeed when no Terraform layer directories exist.'
 ---
 # Disables job cancellation on new commits to guarantee completion of automated formatting push operations.
 fmt:terraform:
@@ -84,6 +95,30 @@ test:terraform:
     reports:
       junit: reports/terraform/*.xml
     expire_in: 1 day
+
+validate:terraform:
+  stage: test
+  image:
+    name: '$[[ inputs.terraform_image ]]'
+    entrypoint: ['']
+  needs:
+    - job: fmt:prepare-pusher
+      artifacts: true
+    - job: fmt:terraform
+      optional: true
+  interruptible: true
+  variables:
+    TF_IN_AUTOMATION: 'true'
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $[[ inputs.enable_terraform_validate ]]'
+      changes: $[[ inputs.terraform_globs ]]
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $[[ inputs.enable_terraform_validate ]]'
+    - if: '$CI_COMMIT_TAG && $[[ inputs.enable_terraform_validate ]]'
+  script:
+    - >-
+      ./pr-exec validate-terraform
+      --dir "$[[ inputs.terraform_validate_dir ]]"
+      --allow-empty="$[[ inputs.terraform_validate_allow_empty ]]"
 
 security:checkov-terraform:
   stage: security

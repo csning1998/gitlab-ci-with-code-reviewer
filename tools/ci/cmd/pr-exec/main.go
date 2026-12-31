@@ -47,6 +47,8 @@ func runSubcommand(ctx context.Context, args []string, stdout, stderr io.Writer)
 		return runIaCStep(ctx, sub, rest, stdout, stderr)
 	case "test-terraform":
 		return runTestTerraform(ctx, rest, stdout, stderr)
+	case "validate-terraform":
+		return runValidateTerraform(ctx, rest, stdout, stderr)
 	case "test-ansible":
 		return runTestAnsible(ctx, rest, stdout, stderr)
 	case "package-tf-module":
@@ -469,10 +471,28 @@ func runTestTerraform(ctx context.Context, args []string, stdout, stderr io.Writ
 	return reportResult(err, stderr)
 }
 
+func runValidateTerraform(ctx context.Context, args []string, stdout, stderr io.Writer) int {
+	fs := newFlagSet("validate-terraform", stderr)
+	repoPath := fs.String(flagRepo, ".", flagRepoDesc)
+	dir := fs.String(flagDir, "terraform/layers", "root directory scanned for Terraform layer directories")
+	allowEmpty := fs.Bool("allow-empty", true, "succeed when no Terraform layer directories are found")
+	if err := fs.Parse(args); err != nil {
+		return 1
+	}
+	err := prexec.RunValidateTerraform(ctx, prexec.TerraformValidateOptions{
+		RepoPath:   *repoPath,
+		Dir:        *dir,
+		AllowEmpty: *allowEmpty,
+		Stdout:     stdout,
+		Stderr:     stderr,
+	})
+	return reportResult(err, stderr)
+}
+
 func runTestAnsible(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	fs := newFlagSet("test-ansible", stderr)
 	repoPath := fs.String(flagRepo, ".", flagRepoDesc)
-	testDir := fs.String("test-dir", "ansible/tests", "directory containing top-level test_*.yaml playbooks")
+	testDir := fs.String("test-dir", "ansible/tests", "directory searched recursively for test_*.yaml or test_*.yml playbooks (excluding tasks/, integration/, and sanity/)")
 	collectionDir := fs.String("collection-dir", "", "optional Ansible collection directory containing galaxy.yml")
 	installDir := fs.String("collections-install-dir", "/tmp/ansible-collections", "target directory for galaxy dependencies")
 	configPath := fs.String("config-path", "", "fallback ansible.cfg path relative to repo")
